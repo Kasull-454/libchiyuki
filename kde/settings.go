@@ -1,0 +1,154 @@
+package kde
+
+import (
+	"context"
+	"os"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// RGB is a color from kdeglobals.
+type RGB struct{ R, G, B uint8 }
+
+// Settings are the KDE settings a Chiyuki app follows.
+type Settings struct {
+	// Plasma is whether the session is KDE Plasma.
+	Plasma bool
+	// Layout is the window buttons' layout: KWin's under Plasma, the
+	// Chiyuki one elsewhere.
+	Layout Layout
+	// Accent is the accent color: kdeglobals' AccentColor, or the color
+	// scheme's selection. HasAccent is false where neither is set.
+	Accent    RGB
+	HasAccent bool
+	// ColorScheme is the color scheme's name (as "BreezeDark").
+	ColorScheme string
+}
+
+// IsPlasma reports whether the session is KDE Plasma.
+func IsPlasma() bool {
+	return strings.Contains(strings.ToUpper(os.Getenv("XDG_CURRENT_DESKTOP")), "KDE")
+}
+
+// Read reads the settings from the config files, without the cache.
+func Read() Settings {
+	s := Settings{Plasma: IsPlasma(), Layout: ChiyukiLayout}
+	if !s.Plasma {
+		return s
+	}
+	s.Layout = readLayout(ReadConfig("kwinrc"))
+	g := ReadConfig("kdeglobals")
+	s.ColorScheme, _ = g.Get("General", "ColorScheme")
+	if v, ok := g.Get("General", "AccentColor"); ok {
+		s.Accent, s.HasAccent = parseRGB(v)
+	}
+	if !s.HasAccent {
+		if v, ok := g.Get("Colors:Selection", "BackgroundNormal"); ok {
+			s.Accent, s.HasAccent = parseRGB(v)
+		}
+	}
+	return s
+}
+
+// parseRGB reads "r,g,b" (or "r,g,b,a") or "#rrggbb".
+func parseRGB(v string) (RGB, bool) {
+	v = strings.TrimSpace(v)
+	if strings.HasPrefix(v, "#") && len(v) == 7 {
+		r, ok1 := hexByte(v[1:3])
+		g, ok2 := hexByte(v[3:5])
+		b, ok3 := hexByte(v[5:7])
+		return RGB{r, g, b}, ok1 && ok2 && ok3
+	}
+	p := strings.Split(v, ",")
+	if len(p) < 3 {
+		return RGB{}, false
+	}
+	var c [3]uint8
+	for i := range c {
+		n, err := strconv.Atoi(strings.TrimSpace(p[i]))
+		if err != nil || n < 0 || n > 255 {
+			return RGB{}, false
+		}
+		c[i] = uint8(n)
+	}
+	return RGB{c[0], c[1], c[2]}, true
+}
+
+// The cache of Current: read again when a watched file changes, checked at
+// most once every checkEvery, so that a UI can call Current every frame.
+const checkEvery = 500 * time.Millisecond
+
+var cache struct {
+	sync.Mutex
+	settings Settings
+	stamp    string
+	checked  time.Time
+	read     bool
+}
+
+// watched are the files the settings come from.
+var watched = []string{"kwinrc", "kdeglobals"}
+
+// stamp is the size and time of the watched files, to tell a change.
+func stamp() string {
+	var b strings.Builder
+	for _, name := range watched {
+		for _, p := range configPaths(name) {
+			if fi, err := os.Stat(p); err == nil {
+				b.WriteString(p)
+				b.WriteByte(' ')
+				b.WriteString(strconv.FormatInt(fi.ModTime().UnixNano(), 10))
+				b.WriteByte(' ')
+				b.WriteString(strconv.FormatInt(fi.Size(), 10))
+				b.WriteByte(';')
+			}
+		}
+	}
+	return b.String()
+}
+
+// Current returns the settings, read again only when their files change.
+// It is cheap to call every frame.
+func Current() Settings {
+	cache.Lock()
+	defer cache.Unlock()
+	now := time.Now()
+	if cache.read && now.Sub(cache.checked) < checkEvery {
+		return cache.settings
+	}
+	cache.checked = now
+	if st := stamp(); !cache.read || st != cache.stamp {
+		cache.settings, cache.stamp, cache.read = Read(), st, true
+	}
+	return cache.settings
+}
+
+// Equal reports whether two settings are the same.
+func (s Settings) Equal(o Settings) bool {
+	return s.Plasma == o.Plasma && s.Layout.String() == o.Layout.String() &&
+		s.Accent == o.Accent && s.HasAccent == o.HasAccent && s.ColorScheme == o.ColorScheme
+}
+
+// Watch calls fn, on its own goroutine, whenever the settings change, until
+// ctx is done. Apps use it to redraw (mygo.Window.Invalidate) when the
+// layout is changed in System Settings while they are in the background.
+func Watch(ctx context.Context, fn func(Settings)) {
+	last := Current()
+	go func() {
+		t := time.NewTicker(time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if s := Current(); !s.Equal(last) {
+					last = s
+					fn(s)
+				}
+			}
+		}
+	}()
+}

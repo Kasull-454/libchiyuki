@@ -1,0 +1,367 @@
+// Package controls draws the Chiyuki window buttons (CSD) in a MyGO app,
+// in the layout of the KDE settings: the buttons, their order and their
+// side follow kwinrc, and change while the app runs.
+//
+// The look follows "Chiyuki Look & Feel/window-controls": quiet buttons,
+// 28×26 at 100%, 16-pixel icons, a red close on hover.
+package controls
+
+import (
+	"math"
+	"runtime"
+	"strings"
+	"sync"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/Kasull-454/libchiyuki/kde"
+)
+
+// Own tells whether the app draws the window buttons itself: on Linux and
+// Windows. macOS keeps its traffic lights.
+var Own = runtime.GOOS != "darwin"
+
+// Sizes at 100%, in logical pixels.
+const (
+	ButtonW, ButtonH = 28, 26
+	IconSize         = 16
+	Gap              = 2
+	Radius           = 6
+	// GroupMargin is the space between a group and the header's content.
+	// It does not scale.
+	GroupMargin = 6
+	// SpacerW is the width of a spacer ("_" in KWin's layout).
+	SpacerW = 10
+)
+
+// Scales are the sizes the settings offer, by their key.
+var Scales = map[string]float32{"s": 0.8, "m": 1, "l": 1.25, "xl": 1.5}
+
+// Colors are the tokens the buttons use, from the app's palette.
+type Colors struct {
+	Muted  ui.Color // icon at rest
+	Text   ui.Color // icon on hover
+	Hover  ui.Color // background on hover (the rows' hover veil)
+	Accent ui.Color // icon of a toggle that is on
+	Danger ui.Color // close's background on hover
+}
+
+// Window is what the buttons act on: a *mygo.Window, or a fake in tests.
+type Window interface {
+	IsMinimizable() bool
+	IsMaximizable() bool
+	IsResizable() bool
+	IsClosable() bool
+	IsMaximized() bool
+	IsAlwaysOnTop() bool
+	SetAlwaysOnTop(bool)
+	Minimize()
+	Maximize()
+	Unmaximize()
+	Close()
+	Invalidate()
+	OnClosed(func()) (off func())
+}
+
+var _ Window = (*mygo.Window)(nil)
+
+// Bar is a window's buttons in a header. The app draws Left at the start of
+// its header and Right at its end; each draws nothing when its side has no
+// buttons.
+type Bar struct {
+	Window Window
+	Colors Colors
+	// Scale is the buttons' size (Scales); 0 is 100%.
+	Scale float32
+	// HeaderH is the header's height, which sets the space around the
+	// outer buttons.
+	HeaderH float32
+	// Labels are the tooltips; nil is the library's own, in Italian or
+	// English after the app's locale.
+	Labels *Labels
+	// MenuIcon is the window menu's icon ("M"), as the app's icon; nil is
+	// a generic menu glyph.
+	MenuIcon *ui.SVG
+	// Layout overrides the KDE layout, when not nil.
+	Layout *kde.Layout
+}
+
+// Supported reports whether the library draws a button. The application
+// menu, context help and shade are left out.
+func Supported(b kde.Button) bool {
+	switch b {
+	case kde.Menu, kde.Minimize, kde.Maximize, kde.Close, kde.KeepAbove:
+		return true
+	case kde.KeepBelow, kde.OnAllDesktops:
+		// Only KWin can do these from a GTK3 window.
+		return kde.IsPlasma()
+	}
+	return false
+}
+
+// layout is the bar's layout, without what the library cannot draw.
+func (b *Bar) layout() kde.Layout {
+	l := kde.Current().Layout
+	if b.Layout != nil {
+		l = *b.Layout
+	}
+	l = l.Filter(Supported)
+	if b.Window != nil {
+		l = l.Filter(func(x kde.Button) bool {
+			switch x {
+			case kde.Minimize:
+				return b.Window.IsMinimizable()
+			case kde.Maximize:
+				return b.Window.IsMaximizable() && b.Window.IsResizable()
+			case kde.Close:
+				return b.Window.IsClosable()
+			}
+			return true
+		})
+	}
+	return l
+}
+
+func (b *Bar) scale() float32 {
+	if b.Scale <= 0 {
+		return 1
+	}
+	return b.Scale
+}
+
+func (b *Bar) px(v float32) float32 { return float32(math.Round(float64(v * b.scale()))) }
+
+// height is the buttons' height: their size rounded to a whole pixel of
+// the header's parity, so that the space above them, and beside the outer
+// one, is a whole pixel too.
+func (b *Bar) height() float32 {
+	h := int(math.Round(float64(ButtonH * b.scale())))
+	if hh := int(b.HeaderH); hh > 0 && (hh-h)%2 != 0 {
+		h++
+	}
+	return float32(h)
+}
+
+// edge is the space between the outer button and the header's edge: the
+// space above the buttons, so that the corner button sits as far from the
+// side as from the top.
+func (b *Bar) edge() float32 {
+	return max(0, b.HeaderH-b.height()) / 2
+}
+
+// LeftPad is the header's padding at its start: the edge space when the
+// left side has buttons, else the app's own (fallback).
+func (b *Bar) LeftPad(fallback float32) float32 {
+	if !Own || len(b.layout().Left) == 0 {
+		return fallback
+	}
+	return b.edge()
+}
+
+// RightPad is the header's padding at its end, as LeftPad.
+func (b *Bar) RightPad(fallback float32) float32 {
+	if !Own || len(b.layout().Right) == 0 {
+		return fallback
+	}
+	return b.edge()
+}
+
+// Left draws the buttons of the header's start.
+func (b *Bar) Left(c *ui.Context) { b.group(c, "left", b.layout().Left, true) }
+
+// Right draws the buttons of the header's end.
+func (b *Bar) Right(c *ui.Context) { b.group(c, "right", b.layout().Right, false) }
+
+func (b *Bar) group(c *ui.Context, side string, buttons []kde.Button, left bool) {
+	if !Own || b.Window == nil || len(buttons) == 0 {
+		return
+	}
+	labels := b.Labels
+	if labels == nil {
+		labels = DefaultLabels()
+	}
+	row := ui.Row(c.Key("chiyuki-controls-" + side)).Gap(b.px(Gap)).AlignItems(ui.Center).Shrink(0)
+	if left {
+		row.Margin(0, GroupMargin, 0, 0)
+	} else {
+		row.Margin(0, 0, 0, GroupMargin)
+	}
+	row.Children(func() {
+		for i, x := range buttons {
+			b.button(c.Key(side+"-"+string(rune(x))+"-"+itoa(i)), x, labels)
+		}
+	})
+}
+
+// state is what the library remembers of a window: keep below and all
+// desktops, which a GTK3 window cannot read back.
+type state struct{ below, allDesktops bool }
+
+var states sync.Map // Window → *state
+
+func stateOf(w Window) *state {
+	if s, ok := states.Load(w); ok {
+		return s.(*state)
+	}
+	s, loaded := states.LoadOrStore(w, &state{})
+	if !loaded {
+		w.OnClosed(func() { states.Delete(w) })
+	}
+	return s.(*state)
+}
+
+func (b *Bar) button(c *ui.Context, x kde.Button, l *Labels) {
+	w := b.Window
+	if x == kde.Spacer {
+		ui.Box(c).Size(b.px(SpacerW), b.height()).Shrink(0)
+		return
+	}
+	if x == kde.Close {
+		e := b.base(c, l.Close, closeIcon)
+		if e.Hovered() || e.Pressed() {
+			e.Background(b.Colors.Danger).TextColor(ui.RGB(255, 255, 255))
+		}
+		if e.Clicked() {
+			w.Close()
+		}
+		return
+	}
+
+	label, icon, on := "", (*ui.SVG)(nil), false
+	st := stateOf(w)
+	switch x {
+	case kde.Menu:
+		label, icon = l.WindowMenu, menuIcon
+		if b.MenuIcon != nil {
+			icon = b.MenuIcon
+		}
+	case kde.Minimize:
+		label, icon = l.Minimize, minimizeIcon
+	case kde.Maximize:
+		label, icon = l.Maximize, maximizeIcon
+		if w.IsMaximized() {
+			label, icon = l.Restore, restoreIcon
+		}
+	case kde.KeepAbove:
+		on = w.IsAlwaysOnTop()
+		label, icon = pick(on, l.NoKeepAbove, l.KeepAbove), keepAboveIcon
+	case kde.KeepBelow:
+		on = st.below
+		label, icon = pick(on, l.NoKeepBelow, l.KeepBelow), keepBelowIcon
+	case kde.OnAllDesktops:
+		on = st.allDesktops
+		label, icon = pick(on, l.NotOnAllDesktops, l.OnAllDesktops), allDesktopsIcon
+	}
+	e := b.base(c, label, icon)
+	if e.Pressed() {
+		e.Background(b.Colors.Hover.Alpha(0.12))
+	} else if e.Hovered() {
+		e.Background(b.Colors.Hover).TextColor(b.Colors.Text)
+	}
+	if on {
+		e.TextColor(b.Colors.Accent)
+	}
+	if x == kde.Maximize {
+		e.MaximizeButton()
+	}
+	if !e.Clicked() {
+		return
+	}
+	switch x {
+	case kde.Menu:
+		kde.InvokeKWin(kde.ActionWindowMenu)
+	case kde.Minimize:
+		w.Minimize()
+	case kde.Maximize:
+		if w.IsMaximized() {
+			w.Unmaximize()
+		} else {
+			w.Maximize()
+		}
+	case kde.KeepAbove:
+		// Where GTK cannot keep the window above, KWin does it, and the
+		// window's setting only records it, for the button to show.
+		if kde.NeedsKWin() {
+			kde.InvokeKWin(kde.ActionKeepAbove)
+		}
+		w.SetAlwaysOnTop(!on)
+		if !on {
+			st.below = false // KWin keeps a window above or below, not both
+		}
+	case kde.KeepBelow:
+		if kde.InvokeKWin(kde.ActionKeepBelow) {
+			st.below = !on
+			if st.below && w.IsAlwaysOnTop() {
+				w.SetAlwaysOnTop(false)
+			}
+		}
+	case kde.OnAllDesktops:
+		if kde.InvokeKWin(kde.ActionOnAllDesktops) {
+			st.allDesktops = !on
+		}
+	}
+	w.Invalidate()
+}
+
+// base is a quiet button with an icon and a tooltip.
+func (b *Bar) base(c *ui.Context, label string, icon *ui.SVG) ui.Element {
+	e := ui.ButtonBase(c).Size(b.px(ButtonW), b.height()).Radius(b.px(Radius)).Center().
+		TextColor(b.Colors.Muted).Label(label).Tooltip(label).Cursor(ui.CursorPointer)
+	e.Children(func() { ui.Icon(c, icon).Size(b.px(IconSize), b.px(IconSize)) })
+	return e
+}
+
+func pick(on bool, yes, no string) string {
+	if on {
+		return yes
+	}
+	return no
+}
+
+func itoa(i int) string {
+	if i < 10 {
+		return string(rune('0' + i))
+	}
+	return itoa(i/10) + string(rune('0'+i%10))
+}
+
+// Labels are the buttons' tooltips.
+type Labels struct {
+	WindowMenu                      string
+	Minimize, Maximize, Restore     string
+	Close                           string
+	KeepAbove, NoKeepAbove          string
+	KeepBelow, NoKeepBelow          string
+	OnAllDesktops, NotOnAllDesktops string
+}
+
+// Italian are the tooltips in Italian.
+var Italian = Labels{
+	WindowMenu: "Menu della finestra",
+	Minimize:   "Riduci a icona", Maximize: "Ingrandisci", Restore: "Ripristina",
+	Close:     "Chiudi",
+	KeepAbove: "Tieni sopra le altre finestre", NoKeepAbove: "Non tenere più sopra",
+	KeepBelow: "Tieni sotto le altre finestre", NoKeepBelow: "Non tenere più sotto",
+	OnAllDesktops: "Su tutti i desktop", NotOnAllDesktops: "Solo su questo desktop",
+}
+
+// English are the tooltips in English.
+var English = Labels{
+	WindowMenu: "Window menu",
+	Minimize:   "Minimize", Maximize: "Maximize", Restore: "Restore",
+	Close:     "Close",
+	KeepAbove: "Keep above other windows", NoKeepAbove: "Do not keep above",
+	KeepBelow: "Keep below other windows", NoKeepBelow: "Do not keep below",
+	OnAllDesktops: "On all desktops", NotOnAllDesktops: "Only on this desktop",
+}
+
+// DefaultLabels are the library's tooltips in the app's locale: Italian,
+// or English for any other language.
+func DefaultLabels() *Labels {
+	if strings.HasPrefix(strings.ToLower(i18n.Locale()), "it") {
+		return &Italian
+	}
+	return &English
+}
