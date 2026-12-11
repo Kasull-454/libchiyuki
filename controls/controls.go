@@ -3,7 +3,8 @@
 // side follow kwinrc, and change while the app runs.
 //
 // The look follows "Chiyuki Look & Feel/window-controls": quiet buttons,
-// 28×26 at 100%, 16-pixel icons, a red close on hover.
+// 28×26 at 100%, 16-pixel icons, a red close on hover. The icons are the
+// icon theme's, as GTK's, unless Bar.Icons asks for the Chiyuki ones.
 package controls
 
 import (
@@ -84,6 +85,9 @@ type Bar struct {
 	// MenuIcon is the window menu's icon ("M"), as the app's icon; nil is
 	// a generic menu glyph.
 	MenuIcon *ui.SVG
+	// Icons is where the icons come from: the icon theme (the default) or
+	// the Chiyuki ones.
+	Icons IconSource
 	// Layout overrides the KDE layout, when not nil.
 	Layout *kde.Layout
 }
@@ -307,6 +311,9 @@ func (b *Bar) button(c *ui.Context, x kde.Button, l *Labels) {
 
 // base is a quiet button with an icon and a tooltip.
 func (b *Bar) base(c *ui.Context, label string, icon *ui.SVG) ui.Element {
+	if b.Icons == ThemeIcons && icon != b.MenuIcon {
+		icon = themed(icon, int(b.px(IconSize)))
+	}
 	e := ui.ButtonBase(c).Size(b.px(ButtonW), b.height()).Radius(b.px(Radius)).Center().
 		TextColor(b.Colors.Muted).Label(label).Tooltip(label).Cursor(ui.CursorPointer)
 	e.Children(func() { ui.Icon(c, icon).Size(b.px(IconSize), b.px(IconSize)) })

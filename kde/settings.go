@@ -25,6 +25,9 @@ type Settings struct {
 	HasAccent bool
 	// ColorScheme is the color scheme's name (as "BreezeDark").
 	ColorScheme string
+	// IconTheme is the icon theme's name (as "breeze"): kdeglobals' under
+	// Plasma, GTK's elsewhere (LookupIcon finds its icons).
+	IconTheme string
 }
 
 // IsPlasma reports whether the session is KDE Plasma.
@@ -35,6 +38,7 @@ func IsPlasma() bool {
 // Read reads the settings from the config files, without the cache.
 func Read() Settings {
 	s := Settings{Plasma: IsPlasma(), Layout: ChiyukiLayout}
+	s.IconTheme = readIconTheme(s.Plasma)
 	if !s.Plasma {
 		return s
 	}
@@ -89,7 +93,7 @@ var cache struct {
 }
 
 // watched are the files the settings come from.
-var watched = []string{"kwinrc", "kdeglobals"}
+var watched = []string{"kwinrc", "kdeglobals", "gtk-3.0/settings.ini", "gtk-4.0/settings.ini"}
 
 // stamp is the size and time of the watched files, to tell a change.
 func stamp() string {
@@ -128,7 +132,8 @@ func Current() Settings {
 // Equal reports whether two settings are the same.
 func (s Settings) Equal(o Settings) bool {
 	return s.Plasma == o.Plasma && s.Layout.String() == o.Layout.String() &&
-		s.Accent == o.Accent && s.HasAccent == o.HasAccent && s.ColorScheme == o.ColorScheme
+		s.Accent == o.Accent && s.HasAccent == o.HasAccent && s.ColorScheme == o.ColorScheme &&
+		s.IconTheme == o.IconTheme
 }
 
 // Watch calls fn, on its own goroutine, whenever the settings change, until

@@ -1,6 +1,7 @@
 // Package kde reads the KDE Plasma settings that Chiyuki apps follow: the
-// window buttons' layout, the accent color and the color scheme. It has no
-// dependency on a toolkit, so tools without a window can use it too.
+// window buttons' layout, the accent color, the color scheme and the icon
+// theme. It has no dependency on a toolkit, so tools without a window can
+// use it too.
 package kde
 
 import (

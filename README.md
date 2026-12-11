@@ -21,11 +21,14 @@ Go puro, senza MyGO: si può usare anche da tool senza finestra.
 - `Current()` restituisce le impostazioni:
   - disposizione dei pulsanti (`ButtonsOnLeft` e `ButtonsOnRight` in `kwinrc`);
   - colore d'accento (`AccentColor`, oppure la selezione dello schema colori);
-  - nome dello schema colori.
+  - nome dello schema colori;
+  - tema di icone (`[Icons] Theme` in `kdeglobals`; fuori da Plasma quello di GTK).
 
   Le rilegge solo quando i file cambiano, quindi si può chiamare a ogni frame.
 - `Watch(ctx, fn)` chiama `fn` quando le impostazioni cambiano, per ridisegnare le finestre in
   secondo piano.
+- `LookupIcon(tema, nomi, dimensione, scala)` trova un'icona SVG nel tema, secondo la specifica
+  freedesktop: prima tutti i nomi nel tema stesso, poi nei temi che eredita, infine in `hicolor`.
 - `InvokeKWin(azione)` esegue un'azione di KWin sulla finestra attiva via D-Bus: tieni sopra/sotto,
   su tutti i desktop, menu della finestra.
 
@@ -63,6 +66,15 @@ Lo stato di "tieni sotto" e "su tutti i desktop" è quello che la libreria ricor
 rileggerlo, quindi non segue un cambio fatto dal menu di KWin. Lo stesso vale per "tieni sopra" su
 Wayland.
 
+Le icone vengono dal tema di icone, come nei pulsanti GTK e nell'opzione "tema di icone di sistema"
+di Klassy: `window-close-symbolic`, `window-minimize-symbolic`, `window-maximize-symbolic`,
+`window-restore-symbolic`, `window-keep-above-symbolic`, `window-keep-below-symbolic`,
+`window-pin-symbolic` e `application-menu-symbolic`, oppure gli stessi nomi senza `-symbolic`. Cambia
+solo il glifo: il pulsante resta quello Chiyuki (taglia, forma, colori), e l'icona prende sempre il
+colore del pulsante, qualunque colore abbia nel tema. Se il tema non ha un'icona, quel pulsante
+tiene quella Chiyuki. Si leggono solo gli SVG. Con `Bar.Icons = controls.ChiyukiIcons` si usano
+sempre le icone della specifica.
+
 I tooltip sono in italiano o in inglese secondo la lingua dell'app; un'app può passare le sue
 traduzioni con `Bar.Labels`.
 
@@ -79,7 +91,7 @@ go mod tidy
 
 ```sh
 go test ./...
-SNAP_OUT=/tmp/snap go test -run Snapshots ./controls   # PNG di alcune disposizioni
+SNAP_OUT=/tmp/snap go test -run Snapshots ./controls   # PNG di alcune disposizioni e temi di icone
 ```
 
 ## Licenza

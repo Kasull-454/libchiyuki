@@ -3,6 +3,7 @@ package kde
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -80,5 +81,38 @@ func TestAccent(t *testing.T) {
 	writeConfig(t, home, "kdeglobals", "[General]\nAccentColor=#EBB5ED\n[Colors:Selection]\nBackgroundNormal=61,174,233\n")
 	if s := Read(); s.Accent != (RGB{0xEB, 0xB5, 0xED}) {
 		t.Errorf("AccentColor: %+v", s.Accent)
+	}
+}
+
+func TestLookupIcon(t *testing.T) {
+	data := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", data)
+	t.Setenv("XDG_DATA_DIRS", t.TempDir())
+	write := func(rel, body string) {
+		p := filepath.Join(data, "icons", rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("test-child/index.theme", "[Icon Theme]\nInherits=test-parent\nDirectories=16,scalable\n\n[16]\nSize=16\nType=Fixed\n\n[scalable]\nSize=48\nMinSize=8\nMaxSize=256\nType=Scalable\n")
+	write("test-child/scalable/window-close.svg", "<svg/>")
+	write("test-child/16/window-minimize.png", "png")
+	write("test-parent/index.theme", "[Icon Theme]\nDirectories=actions\n\n[actions]\nSize=16\nType=Fixed\n")
+	write("test-parent/actions/window-close-symbolic.svg", "<svg/>")
+	write("test-parent/actions/window-minimize-symbolic.svg", "<svg/>")
+
+	close := LookupIcon("test-child", []string{"window-close-symbolic", "window-close"}, 16, 1)
+	if !strings.HasSuffix(close, "test-child/scalable/window-close.svg") {
+		t.Errorf("close: %q, want the child's own icon over the parent's symbolic one", close)
+	}
+	min := LookupIcon("test-child", []string{"window-minimize-symbolic", "window-minimize"}, 16, 1)
+	if !strings.HasSuffix(min, "test-parent/actions/window-minimize-symbolic.svg") {
+		t.Errorf("minimize: %q, want the parent's SVG (the child's is a PNG)", min)
+	}
+	if p := LookupIcon("test-child", []string{"window-pin"}, 16, 1); p != "" {
+		t.Errorf("pin: %q, want none", p)
 	}
 }

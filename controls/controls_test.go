@@ -78,6 +78,7 @@ func TestSnapshots(t *testing.T) {
 	t.Setenv("XDG_CURRENT_DESKTOP", "KDE")
 	for name, s := range map[string][2]string{
 		"kde-yours": {"M_N", "_FIAX"},
+		"own-icons": {"MS", "BFIAX"},
 		"chiyuki":   {"", "FIAX"},
 		"left":      {"XIA", ""},
 		"full":      {"MS", "BFIAX"},
@@ -85,6 +86,9 @@ func TestSnapshots(t *testing.T) {
 		l := kde.Layout{Left: kde.ParseButtons(s[0]), Right: kde.ParseButtons(s[1])}
 		for _, scale := range []float32{1, 1.5} {
 			b := &Bar{Window: &fakeWindow{above: true}, Colors: testColors, HeaderH: 44, Layout: &l, Scale: scale}
+			if name == "own-icons" {
+				b.Icons = ChiyukiIcons
+			}
 			tt := ui.NewTester(header(b), 520, 44)
 			tt.SetScale(2)
 			tt.Frame()
@@ -95,5 +99,30 @@ func TestSnapshots(t *testing.T) {
 			png.Encode(f, tt.Image())
 			f.Close()
 		}
+	}
+}
+
+// TestThemeSnapshots writes the full bar with a few icon themes to
+// $SNAP_OUT, where they are installed.
+func TestThemeSnapshots(t *testing.T) {
+	out := os.Getenv("SNAP_OUT")
+	if out == "" {
+		t.Skip("SNAP_OUT not set")
+	}
+	t.Setenv("XDG_CURRENT_DESKTOP", "KDE")
+	defer func(f func() string) { iconTheme = f }(iconTheme)
+	l := kde.Layout{Left: kde.ParseButtons("MS"), Right: kde.ParseButtons("BFIAX")}
+	for _, theme := range []string{"breeze", "Adwaita", "Papirus-Dark", "BlackBird-Dark", "none-such"} {
+		iconTheme = func() string { return theme }
+		b := &Bar{Window: &fakeWindow{above: true}, Colors: testColors, HeaderH: 44, Layout: &l}
+		tt := ui.NewTester(header(b), 520, 44)
+		tt.SetScale(2)
+		tt.Frame()
+		f, err := os.Create(filepath.Join(out, "theme-"+theme+".png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		png.Encode(f, tt.Image())
+		f.Close()
 	}
 }
