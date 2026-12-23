@@ -8,6 +8,7 @@
 package controls
 
 import (
+	"context"
 	"math"
 	"runtime"
 	"strings"
@@ -17,7 +18,9 @@ import (
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Kasull-454/libchiyuki/appmenu"
 	"github.com/Kasull-454/libchiyuki/kde"
+	"github.com/Kasull-454/libchiyuki/plasma"
 )
 
 // Own tells whether the app draws the window buttons itself: on Linux and
@@ -40,7 +43,9 @@ const (
 // Scales are the sizes the settings offer, by their key.
 var Scales = map[string]float32{"s": 0.8, "m": 1, "l": 1.25, "xl": 1.5}
 
-// Colors are the tokens the buttons use, from the app's palette.
+// Colors are the tokens the buttons use, from the app's palette. A field
+// left zero is Plasma's (package plasma): an app that gives no colors
+// wears the color scheme and the accent of System Settings.
 type Colors struct {
 	Muted  ui.Color // icon at rest
 	Text   ui.Color // icon on hover
@@ -90,10 +95,117 @@ type Bar struct {
 	Icons IconSource
 	// Layout overrides the KDE layout, when not nil.
 	Layout *kde.Layout
+	// AppMenu is the app's menu. By default the bar puts it where KDE
+	// apps have theirs: in the window (Window.SetMenu, whose bar
+	// WindowOptions.AutoHideMenuBar hides, for its shortcuts), in Plasma's
+	// Global Menu (package appmenu) and in the application menu button
+	// ("N" in KWin's layout), which opens KDE's own menu. nil leaves the
+	// button out.
+	AppMenu *mygo.Menu
+	// NoGlobalMenu keeps AppMenu out of Plasma's Global Menu: the button
+	// then opens MyGO's menu.
+	NoGlobalMenu bool
+	// KDEMenu opens AppMenu as KDE does; nil is the bar's own (the menu
+	// exported for the window).
+	KDEMenu MenuShower
 }
 
-// Supported reports whether the library draws a button. The application
-// menu, context help and shade are left out.
+// colors are the bar's colors, Plasma's where the app left one zero.
+func (b *Bar) colors() Colors {
+	c := b.Colors
+	var zero ui.Color
+	if c.Muted != zero && c.Text != zero && c.Hover != zero && c.Accent != zero && c.Danger != zero {
+		return c
+	}
+	p := plasma.Current()
+	if c.Muted == zero {
+		c.Muted = p.MutedText
+	}
+	if c.Text == zero {
+		c.Text = p.HeaderText
+	}
+	if c.Hover == zero {
+		c.Hover = p.Text.Alpha(0.08)
+	}
+	if c.Accent == zero {
+		c.Accent = p.Accent
+	}
+	if c.Danger == zero {
+		c.Danger = p.Negative
+	}
+	return c
+}
+
+// windowState is what the library keeps for a window it draws the
+// buttons of: its watch of the KDE settings and the menu it installed.
+type windowState struct {
+	menu *mygo.Menu
+}
+
+var integrated sync.Map // *mygo.Window → *windowState
+
+// integrate gives a window, once, what KDE apps have by default: a redraw
+// when the KDE settings change (the buttons' layout, the colors, the
+// icons), and the app's menu in the window and in Plasma. It runs on the
+// main thread, in the frame.
+func (b *Bar) integrate() {
+	w, ok := b.Window.(*mygo.Window)
+	if !ok || w == nil {
+		return
+	}
+	v, loaded := integrated.LoadOrStore(w, &windowState{})
+	st := v.(*windowState)
+	if !loaded {
+		ctx, cancel := context.WithCancel(context.Background())
+		kde.Watch(ctx, func(kde.Settings) { mygo.RunOnMain(w.Invalidate) })
+		w.OnClosed(func() {
+			cancel()
+			integrated.Delete(w)
+		})
+	}
+	if runtime.GOOS == "linux" && b.AppMenu != st.menu {
+		st.menu = b.AppMenu
+		w.SetMenu(b.AppMenu) // its shortcuts, with the bar hidden
+	}
+	if b.KDEMenu == nil && b.AppMenu != nil && !b.NoGlobalMenu && kde.IsPlasma() {
+		if m := appmenu.ForWindow(w, b.AppMenu); m != nil {
+			b.KDEMenu = m
+		}
+	}
+}
+
+// TitleBar makes e the window's title bar, as KDE's are: dragging it moves
+// the window, a double click maximizes it, and a right click opens KWin's
+// window menu (move, resize, keep above, desktops, more actions…).
+func (b *Bar) TitleBar(e ui.Element) ui.Element {
+	e = e.DragWindow()
+	if e.RightClicked() && kde.IsPlasma() {
+		kde.InvokeKWin(kde.ActionWindowMenu)
+	}
+	return e
+}
+
+// MenuShower opens a menu as the desktop does, at a point of the window in
+// DIPs, or fails: *appmenu.Menu.
+type MenuShower interface {
+	ShowAt(x, y float32) error
+}
+
+// OpenAppMenu opens an app's menu under a button whose bottom left corner
+// is (x, y) in the window: KDE's menu where kde can show it, else MyGO's
+// popup under the pointer. Call it off the main thread.
+func OpenAppMenu(w *mygo.Window, menu *mygo.Menu, kde MenuShower, x, y float32) {
+	if kde != nil && kde.ShowAt(x, y) == nil {
+		return
+	}
+	if menu != nil {
+		menu.Popup(w)
+	}
+}
+
+// Supported reports whether the library draws a button. Context help and
+// shade are left out, and the application menu, which a Bar draws only
+// when it has an AppMenu.
 func Supported(b kde.Button) bool {
 	switch b {
 	case kde.Menu, kde.Minimize, kde.Maximize, kde.Close, kde.KeepAbove:
@@ -111,7 +223,9 @@ func (b *Bar) layout() kde.Layout {
 	if b.Layout != nil {
 		l = *b.Layout
 	}
-	l = l.Filter(Supported)
+	l = l.Filter(func(x kde.Button) bool {
+		return Supported(x) || x == kde.AppMenu && b.AppMenu != nil
+	})
 	if b.Window != nil {
 		l = l.Filter(func(x kde.Button) bool {
 			switch x {
@@ -126,6 +240,19 @@ func (b *Bar) layout() kde.Layout {
 		})
 	}
 	return l
+}
+
+// Shows reports whether the bar draws button x on either side.
+func (b *Bar) Shows(x kde.Button) bool {
+	l := b.layout()
+	for _, side := range [][]kde.Button{l.Left, l.Right} {
+		for _, y := range side {
+			if y == x {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (b *Bar) scale() float32 {
@@ -179,6 +306,9 @@ func (b *Bar) Left(c *ui.Context) { b.group(c, "left", b.layout().Left, true) }
 func (b *Bar) Right(c *ui.Context) { b.group(c, "right", b.layout().Right, false) }
 
 func (b *Bar) group(c *ui.Context, side string, buttons []kde.Button, left bool) {
+	if b.Window != nil {
+		b.integrate()
+	}
 	if !Own || b.Window == nil || len(buttons) == 0 {
 		return
 	}
@@ -225,7 +355,7 @@ func (b *Bar) button(c *ui.Context, x kde.Button, l *Labels) {
 	if x == kde.Close {
 		e := b.base(c, l.Close, closeIcon)
 		if e.Hovered() || e.Pressed() {
-			e.Background(b.Colors.Danger).TextColor(ui.RGB(255, 255, 255))
+			e.Background(b.colors().Danger).TextColor(ui.RGB(255, 255, 255))
 		}
 		if e.Clicked() {
 			w.Close()
@@ -241,6 +371,8 @@ func (b *Bar) button(c *ui.Context, x kde.Button, l *Labels) {
 		if b.MenuIcon != nil {
 			icon = b.MenuIcon
 		}
+	case kde.AppMenu:
+		label, icon = l.AppMenu, appMenuIcon
 	case kde.Minimize:
 		label, icon = l.Minimize, minimizeIcon
 	case kde.Maximize:
@@ -260,12 +392,12 @@ func (b *Bar) button(c *ui.Context, x kde.Button, l *Labels) {
 	}
 	e := b.base(c, label, icon)
 	if e.Pressed() {
-		e.Background(b.Colors.Hover.Alpha(0.12))
+		e.Background(b.colors().Hover.Alpha(0.12))
 	} else if e.Hovered() {
-		e.Background(b.Colors.Hover).TextColor(b.Colors.Text)
+		e.Background(b.colors().Hover).TextColor(b.colors().Text)
 	}
 	if on {
-		e.TextColor(b.Colors.Accent)
+		e.TextColor(b.colors().Accent)
 	}
 	if x == kde.Maximize {
 		e.MaximizeButton()
@@ -276,6 +408,13 @@ func (b *Bar) button(c *ui.Context, x kde.Button, l *Labels) {
 	switch x {
 	case kde.Menu:
 		kde.InvokeKWin(kde.ActionWindowMenu)
+	case kde.AppMenu:
+		if mw, ok := w.(*mygo.Window); ok {
+			r := e.Bounds()
+			// Not in the frame: KDE's menu waits for KWin, MyGO's for the
+			// menu to close.
+			go OpenAppMenu(mw, b.AppMenu, b.KDEMenu, r.X, r.Y+r.H)
+		}
 	case kde.Minimize:
 		w.Minimize()
 	case kde.Maximize:
@@ -315,7 +454,7 @@ func (b *Bar) base(c *ui.Context, label string, icon *ui.SVG) ui.Element {
 		icon = themed(icon, int(b.px(IconSize)))
 	}
 	e := ui.ButtonBase(c).Size(b.px(ButtonW), b.height()).Radius(b.px(Radius)).Center().
-		TextColor(b.Colors.Muted).Label(label).Tooltip(label).Cursor(ui.CursorPointer)
+		TextColor(b.colors().Muted).Label(label).Tooltip(label).Cursor(ui.CursorPointer)
 	e.Children(func() { ui.Icon(c, icon).Size(b.px(IconSize), b.px(IconSize)) })
 	return e
 }
@@ -336,7 +475,7 @@ func itoa(i int) string {
 
 // Labels are the buttons' tooltips.
 type Labels struct {
-	WindowMenu                      string
+	WindowMenu, AppMenu             string
 	Minimize, Maximize, Restore     string
 	Close                           string
 	KeepAbove, NoKeepAbove          string
@@ -346,8 +485,8 @@ type Labels struct {
 
 // Italian are the tooltips in Italian.
 var Italian = Labels{
-	WindowMenu: "Menu della finestra",
-	Minimize:   "Riduci a icona", Maximize: "Ingrandisci", Restore: "Ripristina",
+	WindowMenu: "Menu della finestra", AppMenu: "Menu dell'applicazione",
+	Minimize: "Riduci a icona", Maximize: "Ingrandisci", Restore: "Ripristina",
 	Close:     "Chiudi",
 	KeepAbove: "Tieni sopra le altre finestre", NoKeepAbove: "Non tenere più sopra",
 	KeepBelow: "Tieni sotto le altre finestre", NoKeepBelow: "Non tenere più sotto",
@@ -356,8 +495,8 @@ var Italian = Labels{
 
 // English are the tooltips in English.
 var English = Labels{
-	WindowMenu: "Window menu",
-	Minimize:   "Minimize", Maximize: "Maximize", Restore: "Restore",
+	WindowMenu: "Window menu", AppMenu: "Application menu",
+	Minimize: "Minimize", Maximize: "Maximize", Restore: "Restore",
 	Close:     "Close",
 	KeepAbove: "Keep above other windows", NoKeepAbove: "Do not keep above",
 	KeepBelow: "Keep below other windows", NoKeepBelow: "Do not keep below",

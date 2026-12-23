@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Kasull-454/libchiyuki/kde"
@@ -124,5 +125,37 @@ func TestThemeSnapshots(t *testing.T) {
 		}
 		png.Encode(f, tt.Image())
 		f.Close()
+	}
+}
+
+func TestAppMenuButton(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	l := kde.Layout{Left: kde.ParseButtons("MN"), Right: kde.ParseButtons("IAX")}
+	b := &Bar{Window: &fakeWindow{}, Colors: testColors, HeaderH: 44, Layout: &l, Labels: &English}
+	if b.Shows(kde.AppMenu) {
+		t.Error("application menu button without a menu")
+	}
+	b.AppMenu = mygo.NewMenu([]*mygo.MenuItem{{Label: "File"}})
+	if !b.Shows(kde.AppMenu) {
+		t.Error("no application menu button with a menu")
+	}
+	tt := ui.NewTester(header(b), 600, 44)
+	tt.Frame()
+	if _, ok := tt.Find("Application menu"); !ok {
+		t.Error("button not drawn")
+	}
+}
+
+func TestColorsDefaultToPlasma(t *testing.T) {
+	var zero ui.Color
+	b := &Bar{}
+	c := b.colors()
+	if c.Muted == zero || c.Text == zero || c.Hover == zero || c.Accent == zero || c.Danger == zero {
+		t.Errorf("zero colors not filled: %+v", c)
+	}
+	own := ui.Hex("#123456")
+	b.Colors.Accent = own
+	if got := b.colors().Accent; got != own {
+		t.Errorf("accent %v, want the app's own", got)
 	}
 }

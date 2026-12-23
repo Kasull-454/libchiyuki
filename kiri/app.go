@@ -1,0 +1,404 @@
+package kiri
+
+import (
+	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/Kasull-454/libchiyuki/appmenu"
+	"github.com/Kasull-454/libchiyuki/controls"
+	"github.com/Kasull-454/libchiyuki/kde"
+	"github.com/Kasull-454/libchiyuki/plasma"
+)
+
+// Action is something the user does: an entry of the global drawer, or a
+// button of a page's header.
+type Action struct {
+	Text string
+	// Icon is a freedesktop icon name (as "document-save"), from the icon
+	// theme; "" or a name the theme lacks shows the text alone.
+	Icon string
+	// Checked marks the drawer's entry of what the app shows.
+	Checked bool
+	// Do runs when the action is triggered.
+	Do func()
+}
+
+// Page is a page of the row: a header with its title and actions, over its
+// content.
+type Page struct {
+	Title   string
+	Actions []Action
+	// Content builds the page's content, in a column that scrolls.
+	Content func(c *ui.Context, p *PageContext)
+	// Key tells pages apart where titles repeat; "" is the title.
+	Key string
+}
+
+func (p *Page) key() string {
+	if p.Key != "" {
+		return p.Key
+	}
+	return p.Title
+}
+
+// PageContext is what a page's content knows of where it is.
+type PageContext struct {
+	App *App
+	// Width is the page's width, and Wide whether it is wide enough for
+	// two columns of its own (a form's labels beside their fields).
+	Width float32
+	Wide  bool
+	// Palette is the app's colors.
+	Palette Palette
+}
+
+// PageStack is the pages of the row, the first at the left: Kirigami's
+// PageRow.
+type PageStack struct{ pages []*Page }
+
+// Push adds a page at the end.
+func (s *PageStack) Push(p *Page) { s.pages = append(s.pages, p) }
+
+// Pop removes the last page, but not the first.
+func (s *PageStack) Pop() {
+	if len(s.pages) > 1 {
+		s.pages = s.pages[:len(s.pages)-1]
+	}
+}
+
+// PopTo removes the pages after page i.
+func (s *PageStack) PopTo(i int) {
+	if i >= 0 && i < len(s.pages) {
+		s.pages = s.pages[:i+1]
+	}
+}
+
+// PushAfter removes the pages after from, then pushes p: what a page does
+// when it opens another, as a list opens the detail of a row.
+func (s *PageStack) PushAfter(from *Page, p *Page) {
+	for i, q := range s.pages {
+		if q == from {
+			s.pages = s.pages[:i+1]
+			break
+		}
+	}
+	s.Push(p)
+}
+
+// ReplaceAll makes p the only page: what the global drawer's entries do.
+func (s *PageStack) ReplaceAll(p *Page) { s.pages = []*Page{p} }
+
+// Depth is the number of pages; Top the last one.
+func (s *PageStack) Depth() int { return len(s.pages) }
+
+func (s *PageStack) Top() *Page {
+	if len(s.pages) == 0 {
+		return nil
+	}
+	return s.pages[len(s.pages)-1]
+}
+
+// App is a Kirigami-like application window: Kirigami's
+// ApplicationWindow, with a GlobalDrawer and a PageRow.
+type App struct {
+	Title string
+	// Drawer is the global drawer's entries; none hides the drawer.
+	Drawer []Action
+	// Pages is the row of pages.
+	Pages PageStack
+	// Units are the layout's sizes; zero is DefaultUnits.
+	Units Units
+	// ColumnWidth and DrawerWidth are in grid units: 0 is 20 and 14.
+	ColumnWidth, DrawerWidth float32
+	// Menu is the app's menu: in Plasma's Global Menu, in the application
+	// menu button of the header ("N" in KWin's layout) and, where the
+	// layout has no such button, in a menu button of the last page's
+	// header. Its shortcuts work while it is hidden. Set it before
+	// NewWindow, or call SetMenu.
+	Menu *mygo.Menu
+	// Window is the window, once NewWindow made it (or the app set it).
+	Window *mygo.Window
+
+	drawerOpen bool
+	bar        controls.Bar
+}
+
+// NewWindow makes the app's window, its content the app's view: frameless,
+// as the app draws its headers and the window's buttons, with GTK's menu
+// bar hidden (its shortcuts still work).
+func (a *App) NewWindow(o mygo.WindowOptions) *mygo.Window {
+	if o.Title == "" {
+		o.Title = a.Title
+	}
+	if o.MinWidth == 0 {
+		o.MinWidth = 360
+	}
+	if o.MinHeight == 0 {
+		o.MinHeight = 320
+	}
+	o.Content = ui.View(a.View)
+	o.Frameless = true
+	o.AutoHideMenuBar = true
+	a.Window = mygo.NewWindow(o)
+	return a.Window
+}
+
+// SetMenu sets the app's menu (Menu), or removes it for nil; after
+// changing the menu's items, call it again for Plasma to show them.
+func (a *App) SetMenu(m *mygo.Menu) {
+	same := m == a.Menu
+	a.Menu = m
+	if a.Window == nil {
+		return
+	}
+	if e := appmenu.ForWindow(a.Window, m); e != nil && same {
+		e.Update()
+	}
+	a.Window.Invalidate()
+}
+
+func (a *App) units() Units {
+	if a.Units.GridUnit == 0 {
+		return DefaultUnits
+	}
+	return a.Units
+}
+
+// Palette is the app's colors, as the color scheme has them now.
+func (a *App) Palette() Palette { return plasma.Current() }
+
+// View is the app's view: give it to a window as ui.View(app.View) where
+// NewWindow does not make the window.
+func (a *App) View(c *ui.Context) {
+	p := a.Palette()
+	c.SetTheme(plasma.CurrentTheme())
+	u := a.units()
+	c.Root().Background(ui.Transparent)
+
+	var win controls.Window
+	if a.Window != nil {
+		win = a.Window
+	}
+	a.bar.Window = win
+	a.bar.Colors = controls.Colors{Text: p.HeaderText} // the rest Plasma's
+	a.bar.HeaderH = u.HeaderHeight
+	a.bar.AppMenu = a.Menu
+	a.bar.KDEMenu = nil // the bar's own
+
+	w, _ := c.Size()
+	colW := a.ColumnWidth
+	if colW == 0 {
+		colW = 20
+	}
+	colW *= u.GridUnit
+	drawerW := a.DrawerWidth
+	if drawerW == 0 {
+		drawerW = 14
+	}
+	drawerW *= u.GridUnit
+	wide := w >= colW*2
+	hasDrawer := len(a.Drawer) > 0
+	if wide {
+		a.drawerOpen = false
+	}
+
+	frame := ui.Row(c).Fill().AlignItems(ui.Stretch).Background(p.Window)
+	frame.Children(func() {
+		left := true // the window's left buttons go in the first header
+		if wide && hasDrawer {
+			a.drawer(c, p, u, drawerW, false)
+			left = false
+		}
+		pages := a.Pages.pages
+		n := 1
+		if wide {
+			avail := w
+			if hasDrawer {
+				avail -= drawerW
+			}
+			n = max(1, min(len(pages), int(avail/colW)))
+		}
+		first := max(0, len(pages)-n)
+		for i := first; i < len(pages); i++ {
+			last := i == len(pages)-1
+			width := colW
+			if last {
+				width = 0 // the last takes the rest
+			}
+			back := !wide && i > 0
+			a.column(c, p, u, pages[i], i, width, left && i == first, last, back, hasDrawer && !wide && i == first && i == 0, wide)
+		}
+		if len(pages) == 0 {
+			ui.Column(c).Grow(1)
+		}
+	})
+	if !wide && hasDrawer && a.drawerOpen {
+		a.overlayDrawer(c, p, u, min(drawerW, w*0.85))
+	}
+}
+
+// header is a page's or the drawer's header: draggable, with the window's
+// buttons on its sides where they go.
+func (a *App) header(c *ui.Context, p Palette, u Units, bg ui.Color, left, right bool, fill func()) {
+	padL, padR := float32(u.LargeSpacing), float32(u.LargeSpacing)
+	if left {
+		padL = a.bar.LeftPad(padL)
+	}
+	if right {
+		padR = a.bar.RightPad(padR)
+	}
+	row := ui.Row(c).Height(u.HeaderHeight).Shrink(0).Padding(0, padR, 0, padL).Gap(u.SmallSpacing).
+		Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(p.Separator)
+	row = a.bar.TitleBar(row)
+	row.Children(func() {
+		if left {
+			a.bar.Left(c)
+		}
+		fill()
+		if right {
+			a.bar.Right(c)
+		}
+	})
+}
+
+// column is a page of the row.
+func (a *App) column(c *ui.Context, p Palette, u Units, pg *Page, i int, width float32, left, right, back, menu, wide bool) {
+	col := ui.Column(c.Key("kiri-page-" + pg.key())).AlignItems(ui.Stretch).Shrink(0).
+		Background(p.View).
+		Transition(ui.ElementTransition{
+			Enter:     &ui.Motion{X: 48},
+			Exit:      &ui.Motion{X: 48},
+			Animation: &snappy,
+		})
+	if width > 0 {
+		col.Width(width).BorderWidth(0, 1, 0, 0).BorderColor(p.Separator)
+	} else {
+		col.Grow(1).MinWidth(0)
+	}
+	col.Children(func() {
+		a.header(c, p, u, p.Header, left, right, func() {
+			if back {
+				if a.iconButton(c, p, u, "go-previous", "Indietro").Clicked() {
+					a.Pages.PopTo(i - 1)
+				}
+			} else if menu {
+				if a.iconButton(c, p, u, "application-menu", "Menu").Clicked() {
+					a.drawerOpen = !a.drawerOpen
+				}
+			}
+			ui.Text(c, pg.Title).FontSize(15).Bold().TextColor(p.HeaderText).Grow(1).Shrink(1).Ellipsis("…").
+				Padding(0, 0, 0, u.SmallSpacing)
+			for _, act := range pg.Actions {
+				var e ui.Element
+				if Icon(act.Icon, u.IconSmall) != nil {
+					e = a.iconButton(c, p, u, act.Icon, act.Text)
+				} else {
+					e = ui.Button(c, act.Text)
+				}
+				if e.Clicked() && act.Do != nil {
+					act.Do()
+				}
+			}
+			if right && a.Menu != nil && !a.bar.Shows(kde.AppMenu) {
+				if e := a.iconButton(c, p, u, "application-menu", "Menu dell'applicazione"); e.Clicked() && a.Window != nil {
+					r := e.Bounds()
+					go controls.OpenAppMenu(a.Window, a.Menu, a.bar.KDEMenu, r.X, r.Y+r.H)
+				}
+			}
+		})
+		cw := width
+		if cw == 0 {
+			cw, _ = c.Size()
+		}
+		pc := &PageContext{App: a, Width: cw, Wide: wide && cw >= 26*u.GridUnit, Palette: p}
+		ui.Scroll(c).Grow(1).Padding(u.LargeSpacing * 2).Gap(u.LargeSpacing * 1.5).Children(func() {
+			if pg.Content != nil {
+				pg.Content(c, pc)
+			}
+		})
+	})
+}
+
+// iconButton is a quiet button with a theme icon, as Kirigami's toolbar
+// buttons.
+func (a *App) iconButton(c *ui.Context, p Palette, u Units, icon, label string) ui.Element {
+	e := ui.ButtonBase(c).Size(30, 30).Radius(6).Center().TextColor(p.HeaderText).
+		Label(label).Tooltip(label).Cursor(ui.CursorPointer)
+	if e.Pressed() {
+		e.Background(p.Text.Alpha(0.14))
+	} else if e.Hovered() {
+		e.Background(p.Text.Alpha(0.08))
+	}
+	e.Children(func() {
+		if svg := Icon(icon, u.IconSmall); svg != nil {
+			ui.Icon(c, svg).Size(u.IconSmall, u.IconSmall)
+		} else {
+			ui.Text(c, label)
+		}
+	})
+	return e
+}
+
+// drawer is the global drawer as a sidebar, or inside the overlay.
+func (a *App) drawer(c *ui.Context, p Palette, u Units, width float32, overlay bool) {
+	bg := p.Window
+	if overlay {
+		bg = p.Window
+	}
+	d := ui.Column(c.Key("kiri-drawer")).Width(width).Shrink(0).AlignItems(ui.Stretch).Background(bg)
+	if !overlay {
+		d.BorderWidth(0, 1, 0, 0).BorderColor(p.Separator)
+	}
+	d.Children(func() {
+		a.header(c, p, u, ui.Transparent, true, false, func() {
+			ui.Text(c, a.Title).FontSize(15).Bold().TextColor(p.HeaderText).Grow(1).Ellipsis("…").Padding(0, 0, 0, u.SmallSpacing)
+		})
+		ui.Scroll(c).Grow(1).Padding(u.MediumSpacing).Gap(2).Children(func() {
+			for i, act := range a.Drawer {
+				row := ui.ButtonBase(c.Key(i)).Height(34).Radius(u.CornerRadius-2).Padding(0, u.LargeSpacing).
+					Label(act.Text).Cursor(ui.CursorPointer)
+				fg := p.Text
+				switch {
+				case act.Checked:
+					row.Background(p.Accent.Alpha(0.28))
+				case row.Pressed():
+					row.Background(p.Text.Alpha(0.12))
+				case row.Hovered():
+					row.Background(p.Text.Alpha(0.07))
+				}
+				row.Transition(ui.ElementTransition{Colors: true, Duration: 120 * time.Millisecond})
+				row.Children(func() {
+					ui.Row(c).Gap(u.LargeSpacing).AlignItems(ui.Center).Grow(1).Children(func() {
+						if svg := Icon(act.Icon, u.IconSmall); svg != nil {
+							ui.Icon(c, svg).Size(u.IconSmall, u.IconSmall).TextColor(fg)
+						}
+						ui.Text(c, act.Text).TextColor(fg).Grow(1).Ellipsis("…")
+					})
+				})
+				if row.Clicked() {
+					a.drawerOpen = false
+					if act.Do != nil {
+						act.Do()
+					}
+				}
+			}
+		})
+	})
+}
+
+// overlayDrawer is the drawer over a narrow window, with a scrim that
+// closes it.
+func (a *App) overlayDrawer(c *ui.Context, p Palette, u Units, width float32) {
+	ui.Box(c.Key("kiri-scrim")).Absolute().Top(0).Left(0).Fill().Background(ui.RGBA(0, 0, 0, 0.35)).
+		Transition(ui.ElementTransition{Enter: &ui.Motion{}, Exit: &ui.Motion{}}).
+		OnClick(func() { a.drawerOpen = false })
+	ui.Row(c.Key("kiri-overlay")).Absolute().Top(0).Left(0).Bottom(0).AlignItems(ui.Stretch).
+		Shadow(0, 0, 24, 0, ui.RGBA(0, 0, 0, 0.35)).
+		Transition(ui.ElementTransition{Enter: &ui.Motion{X: -width, Opacity: 1}, Exit: &ui.Motion{X: -width, Opacity: 1},
+			Animation: &snappy}).
+		Children(func() { a.drawer(c, p, u, width, true) })
+}
+
+var snappy = ui.Snappy

@@ -15,7 +15,9 @@ func icon(shapes string) *ui.SVG {
 }
 
 // The icons of the specification (window-controls/README.md); keep below,
-// all desktops and the menu are new, drawn the same way.
+// all desktops and the two menus are new, drawn the same way: the window's
+// menu (M) a window with a chevron, as no icon theme names one, the
+// application menu (N) three lines.
 var (
 	keepAboveIcon   = icon(`<circle cx="8" cy="8" r="5.6"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/>`)
 	minimizeIcon    = icon(`<path d="M3.5 8h9"/>`)
@@ -24,7 +26,8 @@ var (
 	closeIcon       = icon(`<path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/>`)
 	keepBelowIcon   = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M5.6 8h4.8"/>`)
 	allDesktopsIcon = icon(`<rect x="2.6" y="2.6" width="4.4" height="4.4" rx="1"/><rect x="9" y="2.6" width="4.4" height="4.4" rx="1"/><rect x="2.6" y="9" width="4.4" height="4.4" rx="1"/><rect x="9" y="9" width="4.4" height="4.4" rx="1"/>`)
-	menuIcon        = icon(`<path d="M3.5 5h9M3.5 8h9M3.5 11h9"/>`)
+	menuIcon        = icon(`<rect x="2.5" y="3" width="11" height="10" rx="1.8"/><path d="M2.5 6h11M5.5 8.8l2.5 2 2.5-2"/>`)
+	appMenuIcon     = icon(`<path d="M3.5 5h9M3.5 8h9M3.5 11h9"/>`)
 )
 
 // IconSource is where the buttons take their icons from. The button itself,
@@ -49,7 +52,7 @@ var themeNames = map[*ui.SVG][]string{
 	keepAboveIcon:   {"window-keep-above-symbolic", "window-keep-above"},
 	keepBelowIcon:   {"window-keep-below-symbolic", "window-keep-below"},
 	allDesktopsIcon: {"window-pin-symbolic", "window-pin"},
-	menuIcon:        {"application-menu-symbolic", "application-menu", "open-menu-symbolic"},
+	appMenuIcon:     {"application-menu-symbolic", "application-menu", "open-menu-symbolic"},
 }
 
 // iconTheme is the icon theme's name; tests replace it.
@@ -57,32 +60,39 @@ var iconTheme = func() string { return kde.Current().IconTheme }
 
 var parsed sync.Map // path → *ui.SVG, or nil where it does not parse
 
-// themed is the icon theme's version of a Chiyuki icon at size pixels, or
-// the Chiyuki icon where the theme has none MyGO can draw. Icon draws it in
-// the button's text color, whatever colors the theme gives it.
-func themed(own *ui.SVG, size int) *ui.SVG {
-	names := themeNames[own]
-	if names == nil {
-		return own
-	}
+// ThemeIcon is the icon theme's icon of the first of names it has, at size
+// pixels, nil where it has none MyGO can draw: show it with ui.Icon, in the
+// text's color whatever colors the theme gives it.
+func ThemeIcon(size int, names ...string) *ui.SVG {
 	path := kde.LookupIcon(iconTheme(), names, size, 1)
 	if path == "" {
-		return own
+		return nil
 	}
 	if v, ok := parsed.Load(path); ok {
-		if v == nil {
-			return own
-		}
-		return v.(*ui.SVG)
+		svg, _ := v.(*ui.SVG)
+		return svg
 	}
 	var svg *ui.SVG
 	if data, err := os.ReadFile(path); err == nil {
 		svg, _ = ui.ParseSVG(data)
 	}
 	if svg == nil {
-		parsed.Store(path, nil)
-		return own
+		parsed.Store(path, (*ui.SVG)(nil))
+		return nil
 	}
 	parsed.Store(path, svg)
 	return svg
+}
+
+// themed is the icon theme's version of a Chiyuki icon at size pixels, or
+// the Chiyuki icon where the theme has none MyGO can draw.
+func themed(own *ui.SVG, size int) *ui.SVG {
+	names := themeNames[own]
+	if names == nil {
+		return own
+	}
+	if svg := ThemeIcon(size, names...); svg != nil {
+		return svg
+	}
+	return own
 }

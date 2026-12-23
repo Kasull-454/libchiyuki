@@ -3,8 +3,9 @@
 Pensata per integrare graficamente MyGO e le app Go in KDE Plasma 6.
 
 > [!NOTE]
-> **WORK IN PROGRESS.** Per ora contiene solo i pulsanti della finestra (CSD), che seguono le
-> impostazioni di KDE Plasma invece di uno schema fisso, e la lettura delle impostazioni di Plasma.
+> **WORK IN PROGRESS.** Contiene la lettura delle impostazioni di Plasma, i pulsanti della finestra
+> (CSD) che le seguono, il menu dell'app nel menu globale di Plasma e, in prova, uno strato
+> simil-Kirigami.
 
 > [!WARNING]
 > **AI slop, per uso personale.** Scritta quasi tutta da un modello di intelligenza artificiale, per il
@@ -22,7 +23,9 @@ Go puro, senza MyGO: si può usare anche da tool senza finestra.
   - disposizione dei pulsanti (`ButtonsOnLeft` e `ButtonsOnRight` in `kwinrc`);
   - colore d'accento (`AccentColor`, oppure la selezione dello schema colori);
   - nome dello schema colori;
-  - tema di icone (`[Icons] Theme` in `kdeglobals`; fuori da Plasma quello di GTK).
+  - tema di icone (`[Icons] Theme` in `kdeglobals`; fuori da Plasma quello di GTK);
+  - schema colori completo (`Scheme`: finestra, viste, intestazioni, pulsanti, selezione, colori di
+    errore, avviso e successo), sopra Breeze chiaro o scuro per quello che il file non dice.
 
   Le rilegge solo quando i file cambiano, quindi si può chiamare a ogni frame.
 - `Watch(ctx, fn)` chiama `fn` quando le impostazioni cambiano, per ridisegnare le finestre in
@@ -40,8 +43,9 @@ ingrandisci, chiudi, a destra.
 I pulsanti in MyGO, con l'aspetto della specifica in `Chiyuki Look & Feel/window-controls`.
 
 ```go
-bar := &controls.Bar{Window: win, Colors: controls.Colors{...}, Scale: 1, HeaderH: 44}
-ui.Row(c).Height(44).Padding(0, bar.RightPad(10), 0, bar.LeftPad(16)).DragWindow().Children(func() {
+bar := &controls.Bar{Window: win, HeaderH: 44, AppMenu: menu} // colori: quelli di Plasma
+row := ui.Row(c).Height(44).Padding(0, bar.RightPad(10), 0, bar.LeftPad(16))
+bar.TitleBar(row).Children(func() {
 	bar.Left(c)
 	// ...contenuto dell'intestazione...
 	ui.Spacer(c)
@@ -52,6 +56,20 @@ ui.Row(c).Height(44).Padding(0, bar.RightPad(10), 0, bar.LeftPad(16)).DragWindow
 `LeftPad` e `RightPad` danno il margine giusto quando su quel lato ci sono pulsanti, altrimenti quello
 passato dall'app.
 
+Di base, senza che l'app debba collegare altro, un `Bar` dà alla sua finestra quello che hanno le app
+di KDE:
+
+- **colori di Plasma**: i campi di `Bar.Colors` lasciati a zero (anche tutti) vengono dallo schema
+  colori e dall'accento di Impostazioni di sistema; quelli dati dall'app restano suoi;
+- **menu globale**: con `Bar.AppMenu` il menu va nella finestra (`Window.SetMenu`, la cui barra
+  `WindowOptions.AutoHideMenuBar` nasconde: restano le scorciatoie), nel menu globale di Plasma
+  (`appmenu`, una volta per finestra) e nel pulsante `N`, che apre il menu standard di KDE.
+  `Bar.NoGlobalMenu` lo tiene fuori dal menu globale;
+- **barra del titolo**: `Bar.TitleBar(e)` rende `e` trascinabile (doppio clic: ingrandisci) e con il
+  clic destro apre il menu della finestra di KWin, come le barre del titolo di KDE;
+- **aggiornamento**: la finestra si ridisegna da sola quando cambiano le impostazioni di KDE
+  (disposizione dei pulsanti, colori, icone): non serve più un `kde.Watch` nell'app.
+
 | Lettera KWin | Pulsante | Note |
 |---|---|---|
 | `M` | Menu della finestra | azione di KWin |
@@ -60,7 +78,8 @@ passato dall'app.
 | `B` | Tieni sotto | solo Plasma |
 | `S` | Su tutti i desktop | solo Plasma |
 | `_` | Spazio | |
-| `N` `H` `L` | Menu applicazione, aiuto, arrotola | non disegnati |
+| `N` | Menu dell'applicazione | solo se l'app dà `Bar.AppMenu`: apre il menu standard di KDE, o quello di MyGO fuori da Plasma |
+| `H` `L` | Aiuto, arrotola | non disegnati |
 
 Lo stato di "tieni sotto" e "su tutti i desktop" è quello che la libreria ricorda: GTK3 non può
 rileggerlo, quindi non segue un cambio fatto dal menu di KWin. Lo stesso vale per "tieni sopra" su
@@ -78,20 +97,100 @@ sempre le icone della specifica.
 I tooltip sono in italiano o in inglese secondo la lingua dell'app; un'app può passare le sue
 traduzioni con `Bar.Labels`.
 
-## Usarla in un'app
+### `plasma`
 
-Finché non è pubblicata, con un `replace` nel `go.mod` dell'app:
+I colori di Plasma per un'app MyGO: `plasma.Current()` è la palette dello schema colori (finestra,
+viste, intestazioni, pulsanti, accento, errori…), `plasma.CurrentTheme()` lo stesso come `ui.Theme`
+per i widget di MyGO (`c.SetTheme(plasma.CurrentTheme())` all'inizio della vista), `plasma.Accent()`
+solo l'accento, e `plasma.WithAccent(t)` una copia del tema dell'app con l'accento di Plasma, per chi
+tiene i propri colori ma segue l'accento. Seguono le impostazioni mentre l'app gira.
+
+### `appmenu`
+
+Il menu dell'app (un `mygo.Menu`) dove Plasma mostra i menu delle app: nel widget "Menu globale" di un
+pannello e nel pulsante "menu dell'applicazione" delle barre del titolo. È quello che fa Qt:
+
+- il menu è pubblicato sul bus di sessione come oggetto `com.canonical.dbusmenu` (con godbus, Go puro);
+- la finestra dice a KWin dov'è: su Wayland con il protocollo `org_kde_kwin_appmenu` (via
+  libwayland-client e purego, senza cgo), su X11 con le proprietà `_KDE_NET_WM_APPMENU_SERVICE_NAME`
+  e `_KDE_NET_WM_APPMENU_OBJECT_PATH`.
+
+```go
+menu := mygo.NewMenu(items)
+w := mygo.NewWindow(mygo.WindowOptions{Frameless: true, AutoHideMenuBar: true, ...})
+w.SetMenu(menu)              // la barra di GTK, nascosta: le scorciatoie funzionano
+m, err := appmenu.Export(w, menu)
+// dopo aver cambiato le voci: m.Update()
+```
+
+Con `controls` non serve: basta `Bar.AppMenu`, e la libreria chiama `appmenu.ForWindow`, che esporta
+il menu una volta per finestra.
+
+`m.ShowAt(x, y)` apre lo stesso menu come lo apre il pulsante "menu dell'applicazione" di KWin: è il
+menu standard di KDE (Qt, stile di Plasma), mostrato dal modulo appmenu di kded
+(`org.kde.kappmenu.showMenu`), con l'angolo in alto a sinistra in (x, y) nella finestra. Su Wayland
+un'app non sa dov'è sullo schermo: lo chiede a KWin con un piccolo script (`org.kde.kwin.Scripting`)
+che risponde via D-Bus. Il pulsante `N` di `controls` lo usa se gli si dà il menu esportato
+(`Bar.KDEMenu = m`); dove non funziona (fuori da Plasma) apre il menu di MyGO.
+
+Si vedono le voci con `Click` o un sottomenu, e dei ruoli senza `Click` quelli che il pacchetto sa
+fare da sé: esci, chiudi, riduci a icona, schermo intero (i ruoli di modifica agiscono sulle pagine
+web, che una finestra nativa non ha). Le voci spuntabili e quelle a scelta si comportano come nei menu
+di GTK. `CHIYUKI_APPMENU_DEBUG=1` scrive dove è stato pubblicato il menu.
+
+### `kiri` (prova)
+
+Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove vogliono dire la stessa cosa:
+
+- `App`: la `ApplicationWindow`, in una finestra senza cornice. Ha un cassetto globale (`Drawer`), che da
+  larga è una barra laterale e da stretta si apre sopra il contenuto dal pulsante menu, e una fila di
+  pagine (`Pages`, il `PageRow`): da larga mostra affiancate tutte le pagine che ci stanno, in colonne
+  di 20 unità, da stretta solo l'ultima, con il pulsante indietro.
+- `Page`: titolo, azioni nell'intestazione (icone dal tema) e contenuto che scorre.
+- Colori dallo schema di Plasma (`Palette`, e un `ui.Theme` per i widget di MyGO), icone dal tema,
+  pulsanti della finestra di `controls` nelle intestazioni ai due lati.
+- `App.Menu`: il menu dell'app, nel menu globale di Plasma (`appmenu`), nel pulsante del menu
+  dell'applicazione dell'intestazione (`N` nella disposizione di KWin, che apre il menu standard di
+  KDE) e, dove la disposizione non ha
+  quel pulsante, in un pulsante menu nell'intestazione dell'ultima pagina. Le scorciatoie funzionano
+  anche con il menu nascosto.
+- Componenti: `Card`, `Heading`, `InlineMessage`, `PlaceholderMessage`, `FormLayout` (etichette a
+  destra accanto ai campi da larga, sopra da stretta), `Units`.
 
 ```sh
-go mod edit -require=github.com/Kasull-454/libchiyuki@v0.0.0 -replace=github.com/Kasull-454/libchiyuki=../../libchiyuki
-go mod tidy
+go run ./examples/kiri    # demo: gemme, impostazioni, informazioni, con un menu File/Visualizza/Aiuto
 ```
+
+## Usarla in un'app
+
+```sh
+go get github.com/Kasull-454/libchiyuki@v0.1.0
+```
+
+`go mod vendor` la scarica come ogni altro modulo, quindi gli archivi delle dipendenze per COPR la
+includono e chi compila dai sorgenti non ha bisogno di altro.
+
+Per lavorare su libchiyuki e su un'app insieme, senza pubblicare a ogni modifica, un `go.work` non
+versionato nella cartella dell'app usa la copia locale al posto della versione nel `go.mod`:
+
+```sh
+go work init . ../../libchiyuki   # da app/; aggiungi go.work e go.work.sum al .gitignore
+```
+
+Per pubblicare una nuova versione: commit, `git tag vX.Y.Z`, `git push --tags`, poi
+`go get github.com/Kasull-454/libchiyuki@vX.Y.Z` nelle app.
+
+**Dipendenze a runtime.** libchiyuki apre con purego, senza cgo, `libgtk-3`, `libgdk-3` e
+`libgobject-2.0` (che MyGO usa già) e `libwayland-client` (per il menu globale su Wayland, che GTK 3
+richiede comunque). RPM non vede le librerie aperte così: se uno spec vuole dichiararle, vanno scritte a
+mano. Il menu globale ha bisogno del modulo appmenu di kded (`plasma-workspace`); senza, il pulsante
+del menu apre quello di MyGO.
 
 ## Test
 
 ```sh
 go test ./...
-SNAP_OUT=/tmp/snap go test -run Snapshots ./controls   # PNG di alcune disposizioni e temi di icone
+SNAP_OUT=/tmp/snap go test -run Snapshots ./controls ./kiri   # PNG di pulsanti, temi di icone e kiri
 ```
 
 ## Licenza

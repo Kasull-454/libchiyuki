@@ -28,6 +28,8 @@ type Settings struct {
 	// IconTheme is the icon theme's name (as "breeze"): kdeglobals' under
 	// Plasma, GTK's elsewhere (LookupIcon finds its icons).
 	IconTheme string
+	// Scheme is the color scheme's colors (Breeze outside Plasma).
+	Scheme Scheme
 }
 
 // IsPlasma reports whether the session is KDE Plasma.
@@ -37,7 +39,7 @@ func IsPlasma() bool {
 
 // Read reads the settings from the config files, without the cache.
 func Read() Settings {
-	s := Settings{Plasma: IsPlasma(), Layout: ChiyukiLayout}
+	s := Settings{Plasma: IsPlasma(), Layout: ChiyukiLayout, Scheme: BreezeLight}
 	s.IconTheme = readIconTheme(s.Plasma)
 	if !s.Plasma {
 		return s
@@ -45,6 +47,7 @@ func Read() Settings {
 	s.Layout = readLayout(ReadConfig("kwinrc"))
 	g := ReadConfig("kdeglobals")
 	s.ColorScheme, _ = g.Get("General", "ColorScheme")
+	s.Scheme = readScheme(g)
 	if v, ok := g.Get("General", "AccentColor"); ok {
 		s.Accent, s.HasAccent = parseRGB(v)
 	}
@@ -133,7 +136,7 @@ func Current() Settings {
 func (s Settings) Equal(o Settings) bool {
 	return s.Plasma == o.Plasma && s.Layout.String() == o.Layout.String() &&
 		s.Accent == o.Accent && s.HasAccent == o.HasAccent && s.ColorScheme == o.ColorScheme &&
-		s.IconTheme == o.IconTheme
+		s.IconTheme == o.IconTheme && s.Scheme == o.Scheme
 }
 
 // Watch calls fn, on its own goroutine, whenever the settings change, until
