@@ -159,3 +159,64 @@ func TestColorsDefaultToPlasma(t *testing.T) {
 		t.Errorf("accent %v, want the app's own", got)
 	}
 }
+
+// TestThemeIconColors draws a theme whose icons are blue squares: recolored
+// they are the muted text color, with close red; in their own colors blue.
+func TestThemeIconColors(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME") // FollowDecoration: recolor
+	data := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", data)
+	t.Setenv("XDG_DATA_DIRS", t.TempDir())
+	square := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" fill="#0000ff"/></svg>`
+	for rel, body := range map[string]string{
+		"test-colors/index.theme":                          "[Icon Theme]\nDirectories=actions\n\n[actions]\nSize=16\nType=Scalable\nMinSize=8\nMaxSize=256\n",
+		"test-colors/actions/window-close-symbolic.svg":    square,
+		"test-colors/actions/window-minimize-symbolic.svg": square,
+	} {
+		p := filepath.Join(data, "icons", rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	defer func(f func() string) { iconTheme = f }(iconTheme)
+	iconTheme = func() string { return "test-colors" }
+
+	center := func(mode ThemeColors, name string) (r, g, b uint8) {
+		l := kde.Layout{Right: kde.ParseButtons("IX")}
+		bar := &Bar{Window: &fakeWindow{}, Colors: testColors, HeaderH: 44, Layout: &l, Labels: &English, ThemeColors: mode}
+		tt := ui.NewTester(header(bar), 300, 44)
+		tt.Frame()
+		rect, ok := tt.Find(name)
+		if !ok {
+			t.Fatalf("%s not drawn", name)
+		}
+		px := tt.Image().RGBAAt(int(rect.X+rect.W/2), int(rect.Y+rect.H/2))
+		return px.R, px.G, px.B
+	}
+	near := func(r, g, b uint8, want ui.Color) bool {
+		w := want
+		d := func(a, b uint8) int {
+			if a > b {
+				return int(a - b)
+			}
+			return int(b - a)
+		}
+		return d(r, w.R) < 12 && d(g, w.G) < 12 && d(b, w.B) < 12
+	}
+	for _, mode := range []ThemeColors{FollowDecoration, RecolorIcons} {
+		if r, g, b := center(mode, "Minimize"); !near(r, g, b, testColors.Muted) {
+			t.Errorf("mode %d: minimize %d,%d,%d, want the muted text color", mode, r, g, b)
+		}
+		if r, g, b := center(mode, "Close"); !near(r, g, b, testColors.Danger) {
+			t.Errorf("mode %d: close %d,%d,%d, want red", mode, r, g, b)
+		}
+	}
+	for _, name := range []string{"Minimize", "Close"} {
+		if r, g, b := center(OwnColors, name); r > 40 || g > 40 || b < 200 {
+			t.Errorf("own colors: %s %d,%d,%d, want the theme's blue", name, r, g, b)
+		}
+	}
+}

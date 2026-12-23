@@ -30,6 +30,22 @@ type Settings struct {
 	IconTheme string
 	// Scheme is the color scheme's colors (Breeze outside Plasma).
 	Scheme Scheme
+	// RecolorThemeIcons tells whether the window buttons draw the icon
+	// theme's icons in the text's color (true) or in their own colors.
+	// Under the MyGOterial KWin decoration it is its "Colour all theme
+	// icons like the button text" option, so the app's buttons match the
+	// decoration's; elsewhere true.
+	RecolorThemeIcons bool
+}
+
+// readRecolorThemeIcons is the MyGOterial decoration's choice when KWin uses
+// it (its default is the theme's own colors), true otherwise.
+func readRecolorThemeIcons(kwin *Config) bool {
+	if lib, _ := kwin.Get("org.kde.kdecoration2", "library"); lib != "mygoterialdecoration" {
+		return true
+	}
+	v, _ := ReadConfig("kdecoration_mygoterialrc").Get("Windeco", "ForceColorizeSystemIcons")
+	return strings.EqualFold(strings.TrimSpace(v), "true")
 }
 
 // IsPlasma reports whether the session is KDE Plasma.
@@ -39,12 +55,14 @@ func IsPlasma() bool {
 
 // Read reads the settings from the config files, without the cache.
 func Read() Settings {
-	s := Settings{Plasma: IsPlasma(), Layout: ChiyukiLayout, Scheme: BreezeLight}
+	s := Settings{Plasma: IsPlasma(), Layout: ChiyukiLayout, Scheme: BreezeLight, RecolorThemeIcons: true}
 	s.IconTheme = readIconTheme(s.Plasma)
 	if !s.Plasma {
 		return s
 	}
-	s.Layout = readLayout(ReadConfig("kwinrc"))
+	kwin := ReadConfig("kwinrc")
+	s.Layout = readLayout(kwin)
+	s.RecolorThemeIcons = readRecolorThemeIcons(kwin)
 	g := ReadConfig("kdeglobals")
 	s.ColorScheme, _ = g.Get("General", "ColorScheme")
 	s.Scheme = readScheme(g)
@@ -96,7 +114,7 @@ var cache struct {
 }
 
 // watched are the files the settings come from.
-var watched = []string{"kwinrc", "kdeglobals", "gtk-3.0/settings.ini", "gtk-4.0/settings.ini"}
+var watched = []string{"kwinrc", "kdeglobals", "kdecoration_mygoterialrc", "gtk-3.0/settings.ini", "gtk-4.0/settings.ini"}
 
 // stamp is the size and time of the watched files, to tell a change.
 func stamp() string {
@@ -136,7 +154,7 @@ func Current() Settings {
 func (s Settings) Equal(o Settings) bool {
 	return s.Plasma == o.Plasma && s.Layout.String() == o.Layout.String() &&
 		s.Accent == o.Accent && s.HasAccent == o.HasAccent && s.ColorScheme == o.ColorScheme &&
-		s.IconTheme == o.IconTheme && s.Scheme == o.Scheme
+		s.IconTheme == o.IconTheme && s.Scheme == o.Scheme && s.RecolorThemeIcons == o.RecolorThemeIcons
 }
 
 // Watch calls fn, on its own goroutine, whenever the settings change, until

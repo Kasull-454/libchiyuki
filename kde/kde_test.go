@@ -116,3 +116,22 @@ func TestLookupIcon(t *testing.T) {
 		t.Errorf("pin: %q, want none", p)
 	}
 }
+
+func TestRecolorThemeIcons(t *testing.T) {
+	home, _ := setup(t)
+	if !Read().RecolorThemeIcons {
+		t.Error("without MyGOterial: theme icons not recolored")
+	}
+	writeConfig(t, home, "kwinrc", "[org.kde.kdecoration2]\nlibrary=mygoterialdecoration\n")
+	if Read().RecolorThemeIcons {
+		t.Error("MyGOterial without the option: want the theme's own colors, its default")
+	}
+	writeConfig(t, home, "kdecoration_mygoterialrc", "[Windeco]\nButtonIconStyle=IconStyleSystemTheme\nForceColorizeSystemIcons=true\n")
+	if !Read().RecolorThemeIcons {
+		t.Error("MyGOterial's option is on: theme icons not recolored")
+	}
+	writeConfig(t, home, "kwinrc", "[org.kde.kdecoration2]\nlibrary=org.kde.breeze\n")
+	if !Read().RecolorThemeIcons {
+		t.Error("another decoration: theme icons not recolored")
+	}
+}

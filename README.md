@@ -89,9 +89,18 @@ Le icone vengono dal tema di icone, come nei pulsanti GTK e nell'opzione "tema d
 di Klassy: `window-close-symbolic`, `window-minimize-symbolic`, `window-maximize-symbolic`,
 `window-restore-symbolic`, `window-keep-above-symbolic`, `window-keep-below-symbolic`,
 `window-pin-symbolic` e `application-menu-symbolic`, oppure gli stessi nomi senza `-symbolic`. Cambia
-solo il glifo: il pulsante resta quello Chiyuki (taglia, forma, colori), e l'icona prende sempre il
-colore del pulsante, qualunque colore abbia nel tema. Se il tema non ha un'icona, quel pulsante
-tiene quella Chiyuki. Si leggono solo gli SVG. Con `Bar.Icons = controls.ChiyukiIcons` si usano
+solo il glifo: il pulsante resta quello Chiyuki (taglia, forma, colori). Se il tema non ha
+un'icona, quel pulsante tiene quella Chiyuki.
+
+I colori delle icone del tema li decide `Bar.ThemeColors`:
+
+- `controls.FollowDecoration` (predefinito): come la decorazione di KWin. Con
+  [MyGOterial](https://github.com/Kasull-454/chiyuki-decoration) segue la sua opzione "Colour all
+  theme icons like the button text" (`kdecoration_mygoterialrc`), così i pulsanti dell'app sono
+  uguali a quelli delle altre finestre; con altre decorazioni, o fuori da Plasma, le ricolora.
+- `controls.RecolorIcons`: sempre nel colore del testo del pulsante, tenendo solo la forma, con
+  chiudi rosso.
+- `controls.OwnColors`: sempre nei colori del tema. Si leggono solo gli SVG. Con `Bar.Icons = controls.ChiyukiIcons` si usano
 sempre le icone della specifica.
 
 I tooltip sono in italiano o in inglese secondo la lingua dell'app; un'app può passare le sue

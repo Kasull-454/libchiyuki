@@ -93,6 +93,10 @@ type Bar struct {
 	// Icons is where the icons come from: the icon theme (the default) or
 	// the Chiyuki ones.
 	Icons IconSource
+	// ThemeColors is how the icon theme's icons are colored: as the KWin
+	// decoration does (the default), always in the text's color with a red
+	// close, or in the theme's own colors.
+	ThemeColors ThemeColors
 	// Layout overrides the KDE layout, when not nil.
 	Layout *kde.Layout
 	// AppMenu is the app's menu. By default the bar puts it where KDE
@@ -448,14 +452,38 @@ func (b *Bar) button(c *ui.Context, x kde.Button, l *Labels) {
 	w.Invalidate()
 }
 
+// recolorThemeIcons tells whether theme icons take the text's color.
+func (b *Bar) recolorThemeIcons() bool {
+	switch b.ThemeColors {
+	case RecolorIcons:
+		return true
+	case OwnColors:
+		return false
+	}
+	return kde.Current().RecolorThemeIcons
+}
+
 // base is a quiet button with an icon and a tooltip.
 func (b *Bar) base(c *ui.Context, label string, icon *ui.SVG) ui.Element {
+	own := icon
+	fromTheme := false
 	if b.Icons == ThemeIcons && icon != b.MenuIcon {
-		icon = themed(icon, int(b.px(IconSize)))
+		icon, fromTheme = themed(icon, int(b.px(IconSize)))
+	}
+	ownColors := fromTheme && !b.recolorThemeIcons()
+	rest := b.colors().Muted
+	if own == closeIcon && fromTheme && !ownColors {
+		rest = b.colors().Danger // recolored theme icons keep close red
 	}
 	e := ui.ButtonBase(c).Size(b.px(ButtonW), b.height()).Radius(b.px(Radius)).Center().
-		TextColor(b.colors().Muted).Label(label).Tooltip(label).Cursor(ui.CursorPointer)
-	e.Children(func() { ui.Icon(c, icon).Size(b.px(IconSize), b.px(IconSize)) })
+		TextColor(rest).Label(label).Tooltip(label).Cursor(ui.CursorPointer)
+	e.Children(func() {
+		if ownColors {
+			ui.Image(c, icon).Size(b.px(IconSize), b.px(IconSize))
+		} else {
+			ui.Icon(c, icon).Size(b.px(IconSize), b.px(IconSize))
+		}
+	})
 	return e
 }
 

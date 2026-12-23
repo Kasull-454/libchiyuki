@@ -43,6 +43,22 @@ const (
 	ChiyukiIcons
 )
 
+// ThemeColors is how the buttons color the icon theme's icons.
+type ThemeColors int
+
+const (
+	// FollowDecoration does what the KWin decoration does: the
+	// MyGOterial decoration's "Colour all theme icons like the button
+	// text" option under it (kde.Settings.RecolorThemeIcons), the text's
+	// color elsewhere.
+	FollowDecoration ThemeColors = iota
+	// RecolorIcons draws them in the button's text color, keeping only
+	// their shape; close stays red.
+	RecolorIcons
+	// OwnColors draws them in the colors the theme gives them.
+	OwnColors
+)
+
 // themeNames are the names a button's icon has in icon themes, best first.
 var themeNames = map[*ui.SVG][]string{
 	closeIcon:       {"window-close-symbolic", "window-close"},
@@ -62,7 +78,8 @@ var parsed sync.Map // path → *ui.SVG, or nil where it does not parse
 
 // ThemeIcon is the icon theme's icon of the first of names it has, at size
 // pixels, nil where it has none MyGO can draw: show it with ui.Icon, in the
-// text's color whatever colors the theme gives it.
+// text's color whatever colors the theme gives it, or with ui.Image in its
+// own colors.
 func ThemeIcon(size int, names ...string) *ui.SVG {
 	path := kde.LookupIcon(iconTheme(), names, size, 1)
 	if path == "" {
@@ -85,14 +102,15 @@ func ThemeIcon(size int, names ...string) *ui.SVG {
 }
 
 // themed is the icon theme's version of a Chiyuki icon at size pixels, or
-// the Chiyuki icon where the theme has none MyGO can draw.
-func themed(own *ui.SVG, size int) *ui.SVG {
+// the Chiyuki icon where the theme has none MyGO can draw; fromTheme tells
+// which.
+func themed(own *ui.SVG, size int) (svg *ui.SVG, fromTheme bool) {
 	names := themeNames[own]
 	if names == nil {
-		return own
+		return own, false
 	}
 	if svg := ThemeIcon(size, names...); svg != nil {
-		return svg
+		return svg, true
 	}
-	return own
+	return own, false
 }
