@@ -1,4 +1,4 @@
-package kiri
+package kirigo
 
 import (
 	"time"
@@ -265,7 +265,7 @@ func (a *App) header(c *ui.Context, p Palette, u Units, bg ui.Color, left, right
 
 // column is a page of the row.
 func (a *App) column(c *ui.Context, p Palette, u Units, pg *Page, i int, width float32, left, right, back, menu, wide bool) {
-	col := ui.Column(c.Key("kiri-page-" + pg.key())).AlignItems(ui.Stretch).Shrink(0).
+	col := ui.Column(c.Key("kirigo-page-" + pg.key())).AlignItems(ui.Stretch).Shrink(0).
 		Background(p.View).
 		Transition(ui.ElementTransition{
 			Enter:     &ui.Motion{X: 48},
@@ -347,7 +347,7 @@ func (a *App) drawer(c *ui.Context, p Palette, u Units, width float32, overlay b
 	if overlay {
 		bg = p.Window
 	}
-	d := ui.Column(c.Key("kiri-drawer")).Width(width).Shrink(0).AlignItems(ui.Stretch).Background(bg)
+	d := ui.Column(c.Key("kirigo-drawer")).Width(width).Shrink(0).AlignItems(ui.Stretch).Background(bg)
 	if !overlay {
 		d.BorderWidth(0, 1, 0, 0).BorderColor(p.Separator)
 	}
@@ -391,10 +391,10 @@ func (a *App) drawer(c *ui.Context, p Palette, u Units, width float32, overlay b
 // overlayDrawer is the drawer over a narrow window, with a scrim that
 // closes it.
 func (a *App) overlayDrawer(c *ui.Context, p Palette, u Units, width float32) {
-	ui.Box(c.Key("kiri-scrim")).Absolute().Top(0).Left(0).Fill().Background(ui.RGBA(0, 0, 0, 0.35)).
+	ui.Box(c.Key("kirigo-scrim")).Absolute().Top(0).Left(0).Fill().Background(ui.RGBA(0, 0, 0, 0.35)).
 		Transition(ui.ElementTransition{Enter: &ui.Motion{}, Exit: &ui.Motion{}}).
 		OnClick(func() { a.drawerOpen = false })
-	ui.Row(c.Key("kiri-overlay")).Absolute().Top(0).Left(0).Bottom(0).AlignItems(ui.Stretch).
+	ui.Row(c.Key("kirigo-overlay")).Absolute().Top(0).Left(0).Bottom(0).AlignItems(ui.Stretch).
 		Shadow(0, 0, 24, 0, ui.RGBA(0, 0, 0, 0.35)).
 		Transition(ui.ElementTransition{Enter: &ui.Motion{X: -width, Opacity: 1}, Exit: &ui.Motion{X: -width, Opacity: 1},
 			Animation: &snappy}).

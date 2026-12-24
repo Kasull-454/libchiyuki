@@ -277,7 +277,7 @@ var (
 
 // ForWindow is w's exported menu, menu: exported once, at the first call,
 // and shown again (SetMenu) when a later call gives another menu; nil
-// removes it. It is what package controls and kiri call each frame, so an
+// removes it. It is what package controls and kirigo call each frame, so an
 // app gives its menu to them and has it in Plasma by default. It returns
 // nil where the menu cannot be exported (no session bus).
 func ForWindow(w *mygo.Window, menu *mygo.Menu) *Menu {

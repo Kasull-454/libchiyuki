@@ -1,6 +1,9 @@
 package kde
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Prefs are the choices the user makes, in chiyukirc, for all Chiyuki apps
 // or for one. An empty field is no choice: the app's own, then KDE's.
@@ -161,6 +164,16 @@ func (s Settings) Prefs(app string) Prefs {
 	}
 	p.NoGlobalMenu = l.globalMenu != nil && !*l.globalMenu
 	return p
+}
+
+// PrefsApps are the apps that have a group in chiyukirc, sorted.
+func (s Settings) PrefsApps() []string {
+	ids := make([]string, 0, len(s.prefs.apps))
+	for id := range s.prefs.apps {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	return ids
 }
 
 // Hides reports whether the user hid button b.

@@ -1,4 +1,4 @@
-package kiri
+package kirigo
 
 import "github.com/egoist/mygo/ui"
 

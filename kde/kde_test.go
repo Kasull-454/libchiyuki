@@ -145,7 +145,7 @@ func TestPrefs(t *testing.T) {
 	writeConfig(t, sys, "chiyukirc", "[General]\nScale=xl\n")
 	writeConfig(t, home, "chiyukirc", "[General]\nScale=L\nIcons=chiyuki\nThemeColors=bogus\n"+
 		"ButtonsOnRight=IAX\nHiddenButtons=FS\nGlobalMenu=false\n\n"+
-		"[App][org.example.kiri]\nHiddenButtons=\nGlobalMenu=true\nIcons=theme\n")
+		"[App][org.example.kirigo]\nHiddenButtons=\nGlobalMenu=true\nIcons=theme\n")
 	s := Read()
 	p := s.Prefs("other")
 	if p.Scale != "l" || p.Icons != "chiyuki" || p.ThemeColors != "" || !p.NoGlobalMenu {
@@ -157,7 +157,10 @@ func TestPrefs(t *testing.T) {
 	if !p.Hides(KeepAbove) || !p.Hides(OnAllDesktops) || p.Hides(Close) {
 		t.Errorf("hidden %v", p.Hidden)
 	}
-	a := s.Prefs("org.example.kiri")
+	if ids := s.PrefsApps(); len(ids) != 1 || ids[0] != "org.example.kirigo" {
+		t.Errorf("apps %v", ids)
+	}
+	a := s.Prefs("org.example.kirigo")
 	if a.Hides(KeepAbove) || a.Hidden == nil || a.NoGlobalMenu || a.Icons != "theme" || a.Scale != "l" {
 		t.Errorf("app over general: %+v", a)
 	}

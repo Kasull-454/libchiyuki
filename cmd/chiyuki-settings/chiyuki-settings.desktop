@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Chiyuki Settings
+Name[it]=Impostazioni Chiyuki
+Comment=Settings of the Chiyuki apps, application style and window decoration
+Comment[it]=Impostazioni delle app Chiyuki, dello stile delle applicazioni e della decorazione delle finestre
+Exec=chiyuki-settings
+Icon=chiyuki-settings
+Categories=Settings;DesktopSettings;
+Keywords=chiyuki;style;decoration;theme;
+Keywords[it]=chiyuki;stile;decorazione;tema;
+StartupWMClass=chiyuki-settings

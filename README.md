@@ -126,7 +126,7 @@ HiddenButtons=FS
 GlobalMenu=false
 
 # l'identificativo dell'app: Bar.AppID, se no il nome (mygo.App.Name)
-[App][kiri]
+[App][kirigo]
 # vuoto: per quest'app non si nasconde niente
 HiddenButtons=
 ```
@@ -181,7 +181,7 @@ fare da sé: esci, chiudi, riduci a icona, schermo intero (i ruoli di modifica a
 web, che una finestra nativa non ha). Le voci spuntabili e quelle a scelta si comportano come nei menu
 di GTK. `CHIYUKI_APPMENU_DEBUG=1` scrive dove è stato pubblicato il menu.
 
-### `kiri` (prova)
+### kiriGO: `kirigo` (prova)
 
 Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove vogliono dire la stessa cosa:
 
@@ -201,7 +201,35 @@ Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove voglio
   destra accanto ai campi da larga, sopra da stretta), `Units`.
 
 ```sh
-go run ./examples/kiri    # demo: gemme, impostazioni, informazioni, con un menu File/Visualizza/Aiuto
+go run ./examples/kirigo    # demo: gemme, impostazioni, informazioni, con un menu File/Visualizza/Aiuto
+```
+
+## Impostazioni Chiyuki (`cmd/chiyuki-settings`, in costruzione)
+
+L'app che riunisce le impostazioni dell'aspetto Chiyuki, come fanno darkly-settings e klassy-settings
+per i loro. È fatta con kiriGO e ha una pagina per ognuno di questi:
+
+- **App Chiyuki**: `chiyukirc`, prima `[General]` e poi il gruppo di ogni app. Per ora la pagina mostra
+  solo i valori; la modifica arriverà dopo;
+- **Stile delle applicazioni** e **Decorazione delle finestre**: sono moduli Qt (KCM), che una finestra
+  MyGO non può contenere, quindi il pulsante della pagina li apre in una finestra a parte con
+  `kcmshell6`. La pagina dice se il modulo manca e se Plasma usa un altro stile o un'altra
+  decorazione. I nomi dei moduli (`kstyle_config/chiyukistyleconfig`,
+  `org.kde.kdecoration3.kcm/mygoterialdecoration_kcm`) stanno tutti in `modules.go`.
+
+Il nome si traduce: i testi stanno in `locales/en.json` e `locales/it.json` (cataloghi di MyGO) e nel
+file `chiyuki-settings.desktop`.
+
+L'icona è la gemma SiC di Chiyuki Look & Feel (`icons/chiyuki-settings`). Sopra c'è l'ingranaggio di
+KDE, che qui è un disco del freno spesso, forato e con denti fitti e corti. Sopra il disco c'è la
+C di Chiyuki, che fa da pinza: è alla MuseoModerno ma bassa e lunga, con un arco di 80° che ha lo
+stesso centro del disco e due bracci dritti che vanno verso il centro, con le punte arrotondate
+su un cerchio che ha anch'esso il centro del disco. In `icons/` ci sono una copia dell'SVG e il PNG a 256 px, che
+l'app usa come icona della finestra. Per il file `.desktop` (`Icon=chiyuki-settings`) va installata
+nel tema `hicolor`.
+
+```sh
+go run ./cmd/chiyuki-settings
 ```
 
 ## Usarla in un'app
@@ -233,7 +261,7 @@ del menu apre quello di MyGO.
 
 ```sh
 go test ./...
-SNAP_OUT=/tmp/snap go test -run Snapshots ./controls ./kiri   # PNG di pulsanti, temi di icone e kiri
+SNAP_OUT=/tmp/snap go test -run Snapshots ./controls ./kirigo   # PNG di pulsanti, temi di icone e kiriGO
 ```
 
 ## Licenza

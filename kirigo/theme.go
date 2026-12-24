@@ -1,4 +1,4 @@
-// Package kiri is a Kirigami-like layer over MyGO's ui, for Chiyuki apps on
+// Package kirigo, kiriGO, is a Kirigami-like layer over MyGO's ui, for Chiyuki apps on
 // KDE Plasma 6: an application window with a global drawer and a row of
 // pages that shows them side by side when the window is wide and one at a
 // time, with a back button, when it is narrow; the color scheme and icon
@@ -7,7 +7,7 @@
 //
 // It is a trial: the names follow Kirigami's (ApplicationWindow,
 // GlobalDrawer, PageRow, Units…) where they mean the same.
-package kiri
+package kirigo
 
 import (
 	"github.com/egoist/mygo/ui"

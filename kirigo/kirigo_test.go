@@ -1,4 +1,4 @@
-package kiri
+package kirigo
 
 import (
 	"image/png"
@@ -73,7 +73,7 @@ func TestSnapshots(t *testing.T) {
 		tt := ui.NewTester(a.View, w, 520)
 		tt.Frame()
 		tt.Frame()
-		f, err := os.Create(filepath.Join(out, "kiri-"+name+".png"))
+		f, err := os.Create(filepath.Join(out, "kirigo-"+name+".png"))
 		if err != nil {
 			t.Fatal(err)
 		}

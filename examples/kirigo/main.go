@@ -1,4 +1,4 @@
-// Command kiri is a trial of package kiri: a Kirigami-like window with a
+// Command kirigo is a trial of package kirigo: a Kirigami-like window with a
 // global drawer, a row of pages, and a menu in Plasma's Global Menu and in
 // the header's application menu button.
 package main
@@ -10,11 +10,11 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/Kasull-454/libchiyuki/kiri"
+	"github.com/Kasull-454/libchiyuki/kirigo"
 )
 
 type demo struct {
-	app      kiri.App
+	app      kirigo.App
 	formulas bool
 	compact  bool
 	notify   bool
@@ -33,21 +33,21 @@ var gems = []gem{
 	{"Topazio", "Al₂SiO₄(F,OH)₂", "Silicato di alluminio e fluoro."},
 }
 
-func (d *demo) home() *kiri.Page {
-	var home *kiri.Page
-	home = &kiri.Page{
+func (d *demo) home() *kirigo.Page {
+	var home *kirigo.Page
+	home = &kirigo.Page{
 		Title: "Gemme",
-		Actions: []kiri.Action{{Text: "Aggiorna", Icon: "view-refresh", Do: func() {
+		Actions: []kirigo.Action{{Text: "Aggiorna", Icon: "view-refresh", Do: func() {
 			if d.app.Window != nil {
 				d.app.Window.Invalidate()
 			}
 		}}},
-		Content: func(c *ui.Context, pc *kiri.PageContext) {
-			kiri.InlineMessage(c, pc, kiri.Information, "Una prova di libchiyuki/kiri: allarga e stringi la finestra.")
+		Content: func(c *ui.Context, pc *kirigo.PageContext) {
+			kirigo.InlineMessage(c, pc, kirigo.Information, "Una prova di libchiyuki/kirigo (kiriGO): allarga e stringi la finestra.")
 			for i, g := range gems {
-				card := kiri.Card(c.Key(i), pc, func() {
+				card := kirigo.Card(c.Key(i), pc, func() {
 					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						kiri.Heading(c, pc, g.name, 3).Grow(1)
+						kirigo.Heading(c, pc, g.name, 3).Grow(1)
 						if d.formulas {
 							ui.Text(c, g.formula).TextColor(pc.Palette.MutedText)
 						}
@@ -68,28 +68,28 @@ func (d *demo) home() *kiri.Page {
 	return home
 }
 
-func (d *demo) detail(g gem) *kiri.Page {
-	return &kiri.Page{
+func (d *demo) detail(g gem) *kirigo.Page {
+	return &kirigo.Page{
 		Title: g.name,
 		Key:   "gem-" + g.name,
-		Actions: []kiri.Action{{Text: "Chiudi", Icon: "window-close", Do: func() {
+		Actions: []kirigo.Action{{Text: "Chiudi", Icon: "window-close", Do: func() {
 			d.app.Pages.PopTo(0)
 		}}},
-		Content: func(c *ui.Context, pc *kiri.PageContext) {
-			kiri.Heading(c, pc, g.name, 1)
+		Content: func(c *ui.Context, pc *kirigo.PageContext) {
+			kirigo.Heading(c, pc, g.name, 1)
 			ui.Text(c, "Formula: "+g.formula).TextColor(pc.Palette.MutedText)
 			ui.Text(c, g.note).TextColor(pc.Palette.ViewText)
-			kiri.InlineMessage(c, pc, kiri.Positive, "Pagina aperta accanto all'elenco: Kirigami la chiama PageRow.")
+			kirigo.InlineMessage(c, pc, kirigo.Positive, "Pagina aperta accanto all'elenco: Kirigami la chiama PageRow.")
 			ui.Text(c, fmt.Sprintf("Larghezza della pagina: %.0f DIP (larga: %v)", pc.Width, pc.Wide)).TextColor(pc.Palette.MutedText)
 		},
 	}
 }
 
-func (d *demo) settings() *kiri.Page {
-	return &kiri.Page{
+func (d *demo) settings() *kirigo.Page {
+	return &kirigo.Page{
 		Title: "Impostazioni",
-		Content: func(c *ui.Context, pc *kiri.PageContext) {
-			kiri.FormLayout(c, pc, func(f *kiri.Form) {
+		Content: func(c *ui.Context, pc *kirigo.PageContext) {
+			kirigo.FormLayout(c, pc, func(f *kirigo.Form) {
 				f.Section("Elenco")
 				f.Row("Formule", func() {
 					if ui.Switch(c, &d.formulas).Changed() {
@@ -105,16 +105,16 @@ func (d *demo) settings() *kiri.Page {
 				f.Row("Nome", func() { ui.TextInput(c, &d.name).Grow(1) })
 				f.Row("Notifiche", func() { ui.Switch(c, &d.notify) })
 			})
-			kiri.InlineMessage(c, pc, kiri.Information, "Le stesse voci sono nel menu Visualizza: nel menu globale di Plasma e nel pulsante del menu dell'applicazione.")
+			kirigo.InlineMessage(c, pc, kirigo.Information, "Le stesse voci sono nel menu Visualizza: nel menu globale di Plasma e nel pulsante del menu dell'applicazione.")
 		},
 	}
 }
 
-func (d *demo) about() *kiri.Page {
-	return &kiri.Page{
+func (d *demo) about() *kirigo.Page {
+	return &kirigo.Page{
 		Title: "Informazioni",
-		Content: func(c *ui.Context, pc *kiri.PageContext) {
-			kiri.PlaceholderMessage(c, pc, "help-about", "libchiyuki · kiri",
+		Content: func(c *ui.Context, pc *kirigo.PageContext) {
+			kirigo.PlaceholderMessage(c, pc, "help-about", "libchiyuki · kiriGO",
 				"Finestra, cassetto globale e pagine alla Kirigami, in Go con MyGO, sfocati da KWin.")
 		},
 	}
@@ -123,7 +123,7 @@ func (d *demo) about() *kiri.Page {
 func (d *demo) drawer() {
 	entries := []struct {
 		text, icon, key string
-		page            func() *kiri.Page
+		page            func() *kirigo.Page
 	}{
 		{"Gemme", "folder-favorites", "home", d.home},
 		{"Impostazioni", "configure", "settings", d.settings},
@@ -131,7 +131,7 @@ func (d *demo) drawer() {
 	}
 	d.app.Drawer = d.app.Drawer[:0]
 	for _, e := range entries {
-		d.app.Drawer = append(d.app.Drawer, kiri.Action{
+		d.app.Drawer = append(d.app.Drawer, kirigo.Action{
 			Text: e.text, Icon: e.icon, Checked: d.section == e.key,
 			Do: func() {
 				d.section = e.key
