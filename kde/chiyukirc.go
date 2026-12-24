@@ -1,0 +1,174 @@
+package kde
+
+import "strings"
+
+// Prefs are the choices the user makes, in chiyukirc, for all Chiyuki apps
+// or for one. An empty field is no choice: the app's own, then KDE's.
+//
+//	[General]
+//	Scale=l
+//	Icons=chiyuki
+//	ThemeColors=recolor
+//	ButtonsOnRight=IAX
+//	HiddenButtons=FS
+//	GlobalMenu=false
+//
+//	[App][org.example.app]
+//	HiddenButtons=
+//
+// A key in an app's group overrides the same key in [General].
+type Prefs struct {
+	// Scale is the buttons' size, by its key ("s", "m", "l", "xl").
+	Scale string
+	// Icons is where the icons come from: "theme" or "chiyuki".
+	Icons string
+	// ThemeColors is how the theme's icons are colored: "decoration",
+	// "recolor" or "own".
+	ThemeColors string
+	// Layout is the buttons' layout in Chiyuki apps, over KWin's: a side
+	// chiyukirc does not set is KWin's. nil where it sets neither.
+	Layout *Layout
+	// Hidden are the buttons left out of every layout.
+	Hidden []Button
+	// NoGlobalMenu keeps the app's menu out of Plasma's Global Menu.
+	NoGlobalMenu bool
+}
+
+// prefsLayer is one group of chiyukirc: nil is a key it does not set.
+type prefsLayer struct {
+	scale, icons, themeColors *string
+	left, right, hidden       *[]Button
+	globalMenu                *bool
+}
+
+// chiyukiPrefs are chiyukirc's groups: [General] and one per app.
+type chiyukiPrefs struct {
+	general prefsLayer
+	apps    map[string]prefsLayer
+}
+
+const appGroupPrefix = "App]["
+
+func readPrefs(c *Config) chiyukiPrefs {
+	p := chiyukiPrefs{general: readLayer(c, "General"), apps: map[string]prefsLayer{}}
+	for g := range c.groups {
+		if id, ok := strings.CutPrefix(g, appGroupPrefix); ok && id != "" && !strings.Contains(id, "][") {
+			p.apps[id] = readLayer(c, g)
+		}
+	}
+	return p
+}
+
+func readLayer(c *Config, g string) prefsLayer {
+	var l prefsLayer
+	word := func(key string, allowed ...string) *string {
+		v, ok := c.Get(g, key)
+		if !ok {
+			return nil
+		}
+		v = strings.ToLower(strings.TrimSpace(v))
+		for _, a := range allowed {
+			if v == a {
+				return &v
+			}
+		}
+		if len(allowed) == 0 && v != "" {
+			return &v
+		}
+		return nil
+	}
+	buttons := func(key string) *[]Button {
+		v, ok := c.Get(g, key)
+		if !ok {
+			return nil
+		}
+		b := ParseButtons(strings.TrimSpace(v))
+		return &b
+	}
+	l.scale = word("Scale")
+	l.icons = word("Icons", "theme", "chiyuki")
+	l.themeColors = word("ThemeColors", "decoration", "recolor", "own")
+	l.left, l.right = buttons("ButtonsOnLeft"), buttons("ButtonsOnRight")
+	l.hidden = buttons("HiddenButtons")
+	if v, ok := c.Get(g, "GlobalMenu"); ok {
+		switch strings.ToLower(strings.TrimSpace(v)) {
+		case "true":
+			t := true
+			l.globalMenu = &t
+		case "false":
+			f := false
+			l.globalMenu = &f
+		}
+	}
+	return l
+}
+
+// over is l with the keys o sets taken from o.
+func (l prefsLayer) over(o prefsLayer) prefsLayer {
+	if o.scale != nil {
+		l.scale = o.scale
+	}
+	if o.icons != nil {
+		l.icons = o.icons
+	}
+	if o.themeColors != nil {
+		l.themeColors = o.themeColors
+	}
+	if o.left != nil {
+		l.left = o.left
+	}
+	if o.right != nil {
+		l.right = o.right
+	}
+	if o.hidden != nil {
+		l.hidden = o.hidden
+	}
+	if o.globalMenu != nil {
+		l.globalMenu = o.globalMenu
+	}
+	return l
+}
+
+// Prefs are the user's choices for the app app (its identifier, or its
+// name): [General] of chiyukirc, with the app's group over it.
+func (s Settings) Prefs(app string) Prefs {
+	l := s.prefs.general
+	if a, ok := s.prefs.apps[app]; ok && app != "" {
+		l = l.over(a)
+	}
+	var p Prefs
+	if l.scale != nil {
+		p.Scale = *l.scale
+	}
+	if l.icons != nil {
+		p.Icons = *l.icons
+	}
+	if l.themeColors != nil {
+		p.ThemeColors = *l.themeColors
+	}
+	if l.left != nil || l.right != nil {
+		lay := s.Layout
+		if l.left != nil {
+			lay.Left = *l.left
+		}
+		if l.right != nil {
+			lay.Right = *l.right
+		}
+		p.Layout = &lay
+	}
+	if l.hidden != nil {
+		p.Hidden = *l.hidden
+	}
+	p.NoGlobalMenu = l.globalMenu != nil && !*l.globalMenu
+	return p
+}
+
+// Hides reports whether the user hid button b.
+func (p Prefs) Hides(b Button) bool {
+	for _, h := range p.Hidden {
+		if h == b {
+			return true
+		}
+	}
+	return false
+}

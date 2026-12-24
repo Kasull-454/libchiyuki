@@ -135,3 +135,34 @@ func TestRecolorThemeIcons(t *testing.T) {
 		t.Error("another decoration: theme icons not recolored")
 	}
 }
+
+func TestPrefs(t *testing.T) {
+	home, sys := setup(t)
+	writeConfig(t, home, "kwinrc", "[org.kde.kdecoration2]\nButtonsOnLeft=M\nButtonsOnRight=FIAX\n")
+	if p := Read().Prefs("app"); p.Layout != nil || p.Hidden != nil || p.Scale != "" || p.NoGlobalMenu {
+		t.Errorf("no chiyukirc: %+v", p)
+	}
+	writeConfig(t, sys, "chiyukirc", "[General]\nScale=xl\n")
+	writeConfig(t, home, "chiyukirc", "[General]\nScale=L\nIcons=chiyuki\nThemeColors=bogus\n"+
+		"ButtonsOnRight=IAX\nHiddenButtons=FS\nGlobalMenu=false\n\n"+
+		"[App][org.example.kiri]\nHiddenButtons=\nGlobalMenu=true\nIcons=theme\n")
+	s := Read()
+	p := s.Prefs("other")
+	if p.Scale != "l" || p.Icons != "chiyuki" || p.ThemeColors != "" || !p.NoGlobalMenu {
+		t.Errorf("general: %+v", p)
+	}
+	if p.Layout == nil || p.Layout.String() != "M|IAX" {
+		t.Errorf("layout %v, want M|IAX (left from KWin)", p.Layout)
+	}
+	if !p.Hides(KeepAbove) || !p.Hides(OnAllDesktops) || p.Hides(Close) {
+		t.Errorf("hidden %v", p.Hidden)
+	}
+	a := s.Prefs("org.example.kiri")
+	if a.Hides(KeepAbove) || a.Hidden == nil || a.NoGlobalMenu || a.Icons != "theme" || a.Scale != "l" {
+		t.Errorf("app over general: %+v", a)
+	}
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	if p := Read().Prefs("other"); p.Scale != "l" || p.Layout.String() != "|IAX" {
+		t.Errorf("outside Plasma: %+v %v", p, p.Layout)
+	}
+}

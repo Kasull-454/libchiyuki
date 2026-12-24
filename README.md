@@ -106,6 +106,40 @@ sempre le icone della specifica.
 I tooltip sono in italiano o in inglese secondo la lingua dell'app; un'app può passare le sue
 traduzioni con `Bar.Labels`.
 
+#### Preferenze comuni: `chiyukirc`
+
+`~/.config/chiyukirc` (con la cascata di `/etc/xdg`, come gli altri file KConfig) dà le stesse scelte
+a tutte le app libchiyuki, o a una sola:
+
+```ini
+[General]
+# s, m, l, xl
+Scale=l
+# theme, chiyuki
+Icons=chiyuki
+# decoration, recolor, own
+ThemeColors=recolor
+# disposizione solo nelle app libchiyuki; il lato non scritto è quello di KWin
+ButtonsOnRight=IAX
+# lettere di KWin, tolte da qualunque disposizione
+HiddenButtons=FS
+GlobalMenu=false
+
+# l'identificativo dell'app: Bar.AppID, se no il nome (mygo.App.Name)
+[App][kiri]
+# vuoto: per quest'app non si nasconde niente
+HiddenButtons=
+```
+
+Nei file KConfig i commenti vanno su una riga a parte: dopo un valore farebbero parte del valore.
+
+Una chiave nel gruppo dell'app vale al posto della stessa chiave in `[General]`; i valori che non
+conosce la libreria li ignora. L'ordine è: quello che l'app imposta nel `Bar` (di solito viene da
+un'impostazione dell'app stessa), poi `chiyukirc`, poi KDE. Fanno eccezione i pulsanti nascosti, che
+mancano sempre, anche se l'app dà la sua `Bar.Layout`. Il file si rilegge quando cambia, come
+`kwinrc`. `GlobalMenu` vale dalla prossima apertura della finestra. Un programma che scrive il file
+può chiamare `kde.Refresh()` per vederlo subito.
+
 ### `plasma`
 
 I colori di Plasma per un'app MyGO: `plasma.Current()` è la palette dello schema colori (finestra,

@@ -3,6 +3,7 @@ package kde
 import (
 	"context"
 	"os"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -36,6 +37,9 @@ type Settings struct {
 	// icons like the button text" option, so the app's buttons match the
 	// decoration's; elsewhere true.
 	RecolorThemeIcons bool
+
+	// prefs are the user's choices from chiyukirc (Settings.Prefs).
+	prefs chiyukiPrefs
 }
 
 // readRecolorThemeIcons is the MyGOterial decoration's choice when KWin uses
@@ -57,6 +61,7 @@ func IsPlasma() bool {
 func Read() Settings {
 	s := Settings{Plasma: IsPlasma(), Layout: ChiyukiLayout, Scheme: BreezeLight, RecolorThemeIcons: true}
 	s.IconTheme = readIconTheme(s.Plasma)
+	s.prefs = readPrefs(ReadConfig("chiyukirc"))
 	if !s.Plasma {
 		return s
 	}
@@ -114,7 +119,7 @@ var cache struct {
 }
 
 // watched are the files the settings come from.
-var watched = []string{"kwinrc", "kdeglobals", "kdecoration_mygoterialrc", "gtk-3.0/settings.ini", "gtk-4.0/settings.ini"}
+var watched = []string{"kwinrc", "kdeglobals", "kdecoration_mygoterialrc", "gtk-3.0/settings.ini", "gtk-4.0/settings.ini", "chiyukirc"}
 
 // stamp is the size and time of the watched files, to tell a change.
 func stamp() string {
@@ -150,11 +155,20 @@ func Current() Settings {
 	return cache.settings
 }
 
+// Refresh makes the next Current read the files again, without waiting
+// for its check: for a tool that has just written chiyukirc.
+func Refresh() {
+	cache.Lock()
+	cache.read = false
+	cache.Unlock()
+}
+
 // Equal reports whether two settings are the same.
 func (s Settings) Equal(o Settings) bool {
 	return s.Plasma == o.Plasma && s.Layout.String() == o.Layout.String() &&
 		s.Accent == o.Accent && s.HasAccent == o.HasAccent && s.ColorScheme == o.ColorScheme &&
-		s.IconTheme == o.IconTheme && s.Scheme == o.Scheme && s.RecolorThemeIcons == o.RecolorThemeIcons
+		s.IconTheme == o.IconTheme && s.Scheme == o.Scheme && s.RecolorThemeIcons == o.RecolorThemeIcons &&
+		reflect.DeepEqual(s.prefs, o.prefs)
 }
 
 // Watch calls fn, on its own goroutine, whenever the settings change, until

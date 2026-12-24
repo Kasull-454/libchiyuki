@@ -220,3 +220,39 @@ func TestThemeIconColors(t *testing.T) {
 		}
 	}
 }
+
+func TestPrefs(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", home)
+	t.Setenv("XDG_CONFIG_DIRS", t.TempDir())
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	write := func(body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(home, "chiyukirc"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		kde.Refresh()
+	}
+	defer kde.Refresh()
+	write("[General]\nHiddenButtons=F\nScale=l\nButtonsOnLeft=X\nButtonsOnRight=IA\n\n[App][kept]\nHiddenButtons=\n")
+
+	b := &Bar{Window: &fakeWindow{}, AppID: "test"}
+	if got := b.layout().String(); got != "X|IA" {
+		t.Errorf("chiyukirc layout: %s", got)
+	}
+	if b.scale() != Scales["l"] {
+		t.Errorf("scale %v", b.scale())
+	}
+	l := kde.ChiyukiLayout
+	b = &Bar{Window: &fakeWindow{}, AppID: "test", Layout: &l, Scale: Scales["s"]}
+	if got := b.layout().String(); got != "|IAX" {
+		t.Errorf("app layout, hidden F: %s", got)
+	}
+	if b.scale() != Scales["s"] {
+		t.Errorf("the app's scale should win: %v", b.scale())
+	}
+	b.AppID = "kept"
+	if got := b.layout().String(); got != "|FIAX" {
+		t.Errorf("app group shows F again: %s", got)
+	}
+}

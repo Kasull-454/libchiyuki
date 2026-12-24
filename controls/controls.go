@@ -112,6 +112,20 @@ type Bar struct {
 	// KDEMenu opens AppMenu as KDE does; nil is the bar's own (the menu
 	// exported for the window).
 	KDEMenu MenuShower
+	// AppID names the app's group in chiyukirc ([App][AppID]); "" is the
+	// app's name (mygo.App.Name).
+	AppID string
+}
+
+// prefs are the user's choices in chiyukirc for this app. A field the app
+// sets in the Bar wins over them, except the hidden buttons, which are
+// always left out.
+func (b *Bar) prefs() kde.Prefs {
+	id := b.AppID
+	if id == "" {
+		id = mygo.App.Name()
+	}
+	return kde.Current().Prefs(id)
 }
 
 // colors are the bar's colors, Plasma's where the app left one zero.
@@ -171,7 +185,7 @@ func (b *Bar) integrate() {
 		st.menu = b.AppMenu
 		w.SetMenu(b.AppMenu) // its shortcuts, with the bar hidden
 	}
-	if b.KDEMenu == nil && b.AppMenu != nil && !b.NoGlobalMenu && kde.IsPlasma() {
+	if b.KDEMenu == nil && b.AppMenu != nil && !b.NoGlobalMenu && !b.prefs().NoGlobalMenu && kde.IsPlasma() {
 		if m := appmenu.ForWindow(w, b.AppMenu); m != nil {
 			b.KDEMenu = m
 		}
@@ -223,12 +237,15 @@ func Supported(b kde.Button) bool {
 
 // layout is the bar's layout, without what the library cannot draw.
 func (b *Bar) layout() kde.Layout {
+	p := b.prefs()
 	l := kde.Current().Layout
 	if b.Layout != nil {
 		l = *b.Layout
+	} else if p.Layout != nil {
+		l = *p.Layout
 	}
 	l = l.Filter(func(x kde.Button) bool {
-		return Supported(x) || x == kde.AppMenu && b.AppMenu != nil
+		return !p.Hides(x) && (Supported(x) || x == kde.AppMenu && b.AppMenu != nil)
 	})
 	if b.Window != nil {
 		l = l.Filter(func(x kde.Button) bool {
@@ -260,10 +277,13 @@ func (b *Bar) Shows(x kde.Button) bool {
 }
 
 func (b *Bar) scale() float32 {
-	if b.Scale <= 0 {
-		return 1
+	if b.Scale > 0 {
+		return b.Scale
 	}
-	return b.Scale
+	if s, ok := Scales[b.prefs().Scale]; ok {
+		return s
+	}
+	return 1
 }
 
 func (b *Bar) px(v float32) float32 { return float32(math.Round(float64(v * b.scale()))) }
@@ -460,6 +480,12 @@ func (b *Bar) recolorThemeIcons() bool {
 	case OwnColors:
 		return false
 	}
+	switch b.prefs().ThemeColors {
+	case "recolor":
+		return true
+	case "own":
+		return false
+	}
 	return kde.Current().RecolorThemeIcons
 }
 
@@ -467,7 +493,7 @@ func (b *Bar) recolorThemeIcons() bool {
 func (b *Bar) base(c *ui.Context, label string, icon *ui.SVG) ui.Element {
 	own := icon
 	fromTheme := false
-	if b.Icons == ThemeIcons && icon != b.MenuIcon {
+	if b.Icons == ThemeIcons && b.prefs().Icons != "chiyuki" && icon != b.MenuIcon {
 		icon, fromTheme = themed(icon, int(b.px(IconSize)))
 	}
 	ownColors := fromTheme && !b.recolorThemeIcons()
