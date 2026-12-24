@@ -148,6 +148,44 @@ per i widget di MyGO (`c.SetTheme(plasma.CurrentTheme())` all'inizio della vista
 solo l'accento, e `plasma.WithAccent(t)` una copia del tema dell'app con l'accento di Plasma, per chi
 tiene i propri colori ma segue l'accento. Seguono le impostazioni mentre l'app gira.
 
+### `frame`
+
+Le finestre delle app Chiyuki (SiC-tty, BlackBird Beauty, Moissanite Tuner): una scheda arrotondata
+disegnata dalla vista, con i pulsanti della finestra nell'intestazione su Linux e Windows e i semafori
+di macOS sopra una barra del titolo nascosta.
+
+```go
+var style = frame.Style{Class: "sictty", Radius: 14, BarMid: 30}
+w := frame.New(mygo.WindowOptions{Title: "SiC-tty", Width: 1100, Height: 720, Content: ui.View(view)}, style)
+frame.TrackSquare(w, &square) // square: ingrandita o a schermo intero, angoli dritti
+// nella vista: if frame.Rounds() && !square { scheda.Radius(14).Clip() }
+```
+
+Su Linux la finestra è senza cornice e trasparente: la vista disegna la forma arrotondata, e GTK la
+decora comunque con una barra del titolo vuota, per l'ombra, i bordi che ridimensionano e perché il
+compositor sappia che si decora da sé. `Class` dà alle finestre dell'app il loro stile CSS di GTK,
+così i dialoghi di sistema restano com'erano. `frame.Options` dà solo le opzioni, per chi crea la
+finestra da sé; `frame.OwnControls` dice se l'app disegna i pulsanti.
+
+### `look`
+
+L'aspetto delle app Chiyuki: la palette "dusk" di SiC-tty con il suo sfondo sfumato, con l'accento di
+Plasma dove c'è (alla luminosità di Chiyuki, così il testo sopra resta leggibile) o il rosa Chiyuki,
+il tema MyGO di una palette (`look.Theme`) e le superfici di kero (MIT,
+https://github.com/egoist/kero): `Raised`, `Paned`, `Chosen`, `Floating`, `Face`, `FieldFace`,
+`FocusEdge`, i pulsanti `Button`, `DefaultButton`, `DangerButton`, `IconButton`, e l'interruttore
+`Toggle`.
+
+```go
+l := look.For(c)              // la palette e lo sfondo dell'aspetto chiaro o scuro
+c.SetTheme(look.Theme(c, l.Pal))
+look.Raised(ui.Column(c).Background(l.Pal.Card), l.Pal)
+```
+
+Le superfici prendono qualsiasi palette che incorpori `look.Palette` (`look.Colors`): un'app con
+palette sue, come i temi di SiC-tty, la incorpora nel proprio tipo. `look.IconFor` sceglie le icone
+dei pulsanti a icona, per un'app che le prende dal tema di icone.
+
 ### `appmenu`
 
 Il menu dell'app (un `mygo.Menu`) dove Plasma mostra i menu delle app: nel widget "Menu globale" di un
