@@ -129,6 +129,16 @@ type App struct {
 	// app's name (mygo.App.Name).
 	AppID string
 
+	// Sidebar is how the drawer looks where the window is wide: its
+	// header, its footer, and whether it collapses to its icons.
+	Sidebar Sidebar
+	// HeaderCenter builds what stays centered in the window over the
+	// pages' headers, HeaderCenterWidth DIPs wide (0: 20 grid units), as a
+	// search field; where the window is narrow it takes the place of the
+	// last page's title.
+	HeaderCenter      func(c *ui.Context)
+	HeaderCenterWidth float32
+
 	drawerOpen bool
 	bar        controls.Bar
 	// theme is MyGO's theme in the style, made from base for style.
@@ -266,6 +276,10 @@ func (a *App) View(c *ui.Context) {
 	}
 	drawerW *= u.GridUnit
 	wide := w >= colW*2
+	fullDrawerW := drawerW
+	if wide && a.sidebarCollapsed(false) {
+		drawerW = a.collapsedWidth(u)
+	}
 	hasDrawer := len(a.Drawer) > 0
 	if wide {
 		a.drawerOpen = false
@@ -309,8 +323,11 @@ func (a *App) View(c *ui.Context) {
 			ui.Column(c).Grow(1)
 		}
 	})
+	if wide && a.HeaderCenter != nil {
+		a.headerCenter(c, u, w)
+	}
 	if !wide && hasDrawer && a.drawerOpen {
-		a.overlayDrawer(c, p, st, u, min(drawerW, w*0.85))
+		a.overlayDrawer(c, p, st, u, min(fullDrawerW, w*0.85))
 	}
 }
 
@@ -363,8 +380,12 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 					a.drawerOpen = !a.drawerOpen
 				}
 			}
-			ui.Text(c, pg.Title).FontSize(15).Bold().TextColor(p.HeaderText).Grow(1).Shrink(1).Ellipsis("…").
-				Padding(0, 0, 0, u.SmallSpacing)
+			if right && !wide && a.HeaderCenter != nil {
+				ui.Row(c).Grow(1).Shrink(1).MinWidth(0).AlignItems(ui.Center).Children(func() { a.HeaderCenter(c) })
+			} else {
+				ui.Text(c, pg.Title).FontSize(15).Bold().TextColor(p.HeaderText).Grow(1).Shrink(1).Ellipsis("…").
+					Padding(0, 0, 0, u.SmallSpacing)
+			}
 			for _, act := range pg.Actions {
 				var e ui.Element
 				if Icon(act.Icon, u.IconSmall) != nil {
@@ -426,14 +447,22 @@ func (a *App) drawer(c *ui.Context, p Palette, st Style, u Units, width float32,
 	if !overlay {
 		d.BorderWidth(0, 1, 0, 0).BorderColor(st.separator(p))
 	}
+	collapsed := a.sidebarCollapsed(overlay)
 	d.Children(func() {
-		a.header(c, p, st, u, ui.Transparent, true, false, func() {
-			ui.Text(c, a.Title).FontSize(15).Bold().TextColor(p.HeaderText).Grow(1).Ellipsis("…").Padding(0, 0, 0, u.SmallSpacing)
+		a.header(c, p, st, u, ui.Transparent, !collapsed, false, func() {
+			if a.Sidebar.Header != nil {
+				a.Sidebar.Header(c, collapsed)
+			} else if !collapsed {
+				ui.Text(c, a.Title).FontSize(15).Bold().TextColor(p.HeaderText).Grow(1).Ellipsis("…").Padding(0, 0, 0, u.SmallSpacing)
+			}
 		})
 		ui.Scroll(c).Grow(1).Padding(u.MediumSpacing).Gap(2).Children(func() {
 			for i, act := range a.Drawer {
 				row := ui.ButtonBase(c.Key(i)).Height(34).Radius(st.FrameRadius).Padding(0, u.LargeSpacing).
 					Label(act.Text).Cursor(ui.CursorPointer)
+				if collapsed {
+					row.Padding(0).Center().Tooltip(act.Text)
+				}
 				fg := p.Text
 				if act.Checked {
 					fg = st.selectedText(p)
@@ -448,11 +477,17 @@ func (a *App) drawer(c *ui.Context, p Palette, st Style, u Units, width float32,
 				}
 				row.Transition(ui.ElementTransition{Colors: true, Duration: 120 * time.Millisecond})
 				row.Children(func() {
-					ui.Row(c).Gap(u.LargeSpacing).AlignItems(ui.Center).Grow(1).Children(func() {
+					inner := ui.Row(c).Gap(u.LargeSpacing).AlignItems(ui.Center).Grow(1)
+					if collapsed {
+						inner.Justify(ui.Center) // the icon alone
+					}
+					inner.Children(func() {
 						if svg := Icon(act.Icon, u.IconSmall); svg != nil {
 							ui.Icon(c, svg).Size(u.IconSmall, u.IconSmall).TextColor(fg)
 						}
-						ui.Text(c, act.Text).TextColor(fg).Grow(1).Ellipsis("…")
+						if !collapsed {
+							ui.Text(c, act.Text).TextColor(fg).Grow(1).Ellipsis("…")
+						}
 					})
 				})
 				if row.Clicked() {
@@ -463,6 +498,7 @@ func (a *App) drawer(c *ui.Context, p Palette, st Style, u Units, width float32,
 				}
 			}
 		})
+		a.sidebarFooter(c, p, st, u, collapsed)
 	})
 }
 

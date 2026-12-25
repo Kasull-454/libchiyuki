@@ -147,3 +147,44 @@ func TestStyleFor(t *testing.T) {
 		t.Errorf("styled theme: radius %v, or made again", th.Radius)
 	}
 }
+
+func TestSidebarCollapsesAndCenterStays(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	a := testApp()
+	a.Sidebar.Collapsible = true
+	a.Sidebar.Footer = func(c *ui.Context, collapsed bool) { ui.Text(c, "piede") }
+	a.HeaderCenter = func(c *ui.Context) { ui.Text(c, "centro") }
+	a.HeaderCenterWidth = 200
+	tt := ui.NewTester(a.View, 1100, 600)
+	tt.Frame()
+	if !tt.HasText("Altro") || !tt.HasText("piede") {
+		t.Fatalf("expanded: %v", tt.Texts())
+	}
+	center := func() float32 {
+		r, ok := tt.Find("centro")
+		if !ok {
+			t.Fatal("no header center")
+		}
+		return r.X + r.W/2
+	}
+	if x := center(); x < 545 || x > 555 {
+		t.Errorf("center at %.0f, want the window's middle (550)", x)
+	}
+	if err := tt.Click("Riduci la barra laterale"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if r, _ := tt.Find("Altro"); !a.Sidebar.Collapsed || r.W > 3*DefaultUnits.GridUnit {
+		t.Errorf("collapsed: %v, entry %.0f wide", a.Sidebar.Collapsed, r.W)
+	}
+	if x := center(); x < 545 || x > 555 {
+		t.Errorf("collapsed: center at %.0f, want 550", x)
+	}
+	if err := tt.Click("Estendi la barra laterale"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.Sidebar.Collapsed {
+		t.Error("did not expand")
+	}
+}
