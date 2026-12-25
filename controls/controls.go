@@ -201,10 +201,36 @@ func (b *Bar) integrate() {
 // window menu (move, resize, keep above, desktops, more actions…).
 func (b *Bar) TitleBar(e ui.Element) ui.Element {
 	e = e.DragWindow()
-	if e.RightClicked() && kde.IsPlasma() {
-		kde.InvokeKWin(kde.ActionWindowMenu)
+	if e.RightClicked() {
+		windowMenu()
 	}
 	return e
+}
+
+// windowMenu opens KWin's window menu, on Plasma; tests replace it.
+var windowMenu = func() {
+	if kde.IsPlasma() {
+		go kde.InvokeKWin(kde.ActionWindowMenu)
+	}
+}
+
+// Header is the window's header, a title bar as KDE's: a row HeaderH
+// high, padded as LeftPad and RightPad say (lead and end are the app's
+// own paddings where a side has no buttons), that moves the window when
+// dragged, maximizes it at a double click and opens KWin's window menu at
+// a right click (TitleBar). Its children start with Left and end with
+// Right:
+//
+//	bar.Header(c, 16, 10).Gap(10).Children(func() {
+//		bar.Left(c)
+//		// ...the header's content...
+//		ui.Spacer(c)
+//		bar.Right(c)
+//	})
+func (b *Bar) Header(c *ui.Context, lead, end float32) ui.Element {
+	row := ui.Row(c).Height(b.HeaderH).Shrink(0).AlignItems(ui.Center).
+		Padding(0, b.RightPad(end), 0, b.LeftPad(lead))
+	return b.TitleBar(row)
 }
 
 // MenuShower opens a menu as the desktop does, at a point of the window in

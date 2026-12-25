@@ -44,8 +44,7 @@ I pulsanti in MyGO, con l'aspetto della specifica in `Chiyuki Look & Feel/window
 
 ```go
 bar := &controls.Bar{Window: win, HeaderH: 44, AppMenu: menu} // colori: quelli di Plasma
-row := ui.Row(c).Height(44).Padding(0, bar.RightPad(10), 0, bar.LeftPad(16))
-bar.TitleBar(row).Children(func() {
+bar.Header(c, 16, 10).Children(func() { // alta HeaderH, margini 16 e 10 dove non ci sono pulsanti
 	bar.Left(c)
 	// ...contenuto dell'intestazione...
 	ui.Spacer(c)
@@ -65,8 +64,10 @@ di KDE:
   `WindowOptions.AutoHideMenuBar` nasconde: restano le scorciatoie), nel menu globale di Plasma
   (`appmenu`, una volta per finestra) e nel pulsante `N`, che apre il menu standard di KDE.
   `Bar.NoGlobalMenu` lo tiene fuori dal menu globale;
-- **barra del titolo**: `Bar.TitleBar(e)` rende `e` trascinabile (doppio clic: ingrandisci) e con il
-  clic destro apre il menu della finestra di KWin, come le barre del titolo di KDE;
+- **barra del titolo**: l'intestazione fatta con `Bar.Header` è una barra del titolo come quelle di
+  KDE: si trascina per spostare la finestra, il doppio clic la ingrandisce e il clic destro apre il
+  menu della finestra di KWin (per questo il pulsante `M` non c'è). Per un'intestazione fatta a mano,
+  `Bar.TitleBar(e)` dà lo stesso comportamento a `e`;
 - **aggiornamento**: la finestra si ridisegna da sola quando cambiano le impostazioni di KDE
   (disposizione dei pulsanti, colori, icone): non serve più un `kde.Watch` nell'app.
 

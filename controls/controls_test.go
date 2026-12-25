@@ -269,3 +269,39 @@ func TestWindowMenuButtonOptIn(t *testing.T) {
 		t.Error("window menu button missing with WindowMenuButton")
 	}
 }
+
+func TestHeaderIsTitleBar(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	opened := 0
+	defer func(f func()) { windowMenu = f }(windowMenu)
+	windowMenu = func() { opened++ }
+	w := &fakeWindow{}
+	l := kde.Layout{Left: kde.ParseButtons("I"), Right: kde.ParseButtons("AX")}
+	b := &Bar{Window: w, Colors: testColors, HeaderH: 44, Layout: &l, Labels: &English}
+	tt := ui.NewTester(func(c *ui.Context) {
+		b.Header(c, 16, 10).Children(func() {
+			b.Left(c)
+			ui.Text(c, "Titolo")
+			ui.Spacer(c)
+			b.Right(c)
+		})
+	}, 600, 44)
+	tt.Frame()
+	title, ok := tt.Find("Titolo")
+	if !ok {
+		t.Fatal("no title")
+	}
+	tt.RightClickAt(title.X+title.W/2, title.Y+title.H/2)
+	tt.Frame()
+	tt.RightClickAt(300, 22) // the header's free room
+	tt.Frame()
+	if opened != 2 {
+		t.Errorf("window menu opened %d times, want 2 (on the title and on the free room)", opened)
+	}
+	if err := tt.Click("Minimize"); err != nil || !w.minimized {
+		t.Errorf("left button: %v, minimized %v", err, w.minimized)
+	}
+	if err := tt.Click("Close"); err != nil || !w.closed {
+		t.Errorf("right button: %v, closed %v", err, w.closed)
+	}
+}
