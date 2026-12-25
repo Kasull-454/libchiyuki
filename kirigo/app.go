@@ -140,6 +140,9 @@ type App struct {
 	// glass is the window where the style was translucent when NewWindow
 	// made it.
 	glass *glass.Window
+	// seeThrough draws as a translucent, blurred window would, without
+	// one: for the tests' snapshots.
+	seeThrough bool
 }
 
 // NewWindow makes the app's window, its content the app's view: frameless,
@@ -221,6 +224,8 @@ func (a *App) styledTheme(st Style) *ui.Theme {
 // blur behind it, so that the text reads.
 func (a *App) opacity(op float32) float32 {
 	switch {
+	case a.seeThrough:
+		return op
 	case a.glass == nil || op >= 1:
 		return 1
 	case !a.glass.Blurred():
@@ -269,10 +274,13 @@ func (a *App) View(c *ui.Context) {
 	frame := ui.Row(c).Fill().AlignItems(ui.Stretch)
 	if a.glass != nil {
 		frame.Radius(a.glass.Radius()).Clip()
-	} else {
+	} else if !a.seeThrough {
 		frame.Background(p.Window)
 	}
 	frame.Children(func() {
+		if a.glass != nil || a.seeThrough {
+			st.lights(c) // under the pages, through their glass
+		}
 		left := true // the window's left buttons go in the first header
 		if wide && hasDrawer {
 			a.drawer(c, p, st, u, drawerW, false)
@@ -317,7 +325,7 @@ func (a *App) header(c *ui.Context, p Palette, st Style, u Units, bg ui.Color, l
 		padR = a.bar.RightPad(padR)
 	}
 	row := ui.Row(c).Height(u.HeaderHeight).Shrink(0).Padding(0, padR, 0, padL).Gap(u.SmallSpacing).
-		Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(p.Separator)
+		Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(st.separator(p))
 	row = a.bar.TitleBar(row)
 	row.Children(func() {
 		if left {
@@ -340,7 +348,7 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 			Animation: &snappy,
 		})
 	if width > 0 {
-		col.Width(width).BorderWidth(0, 1, 0, 0).BorderColor(p.Separator)
+		col.Width(width).BorderWidth(0, 1, 0, 0).BorderColor(st.separator(p))
 	} else {
 		col.Grow(1).MinWidth(0)
 	}
@@ -394,9 +402,9 @@ func (a *App) iconButton(c *ui.Context, p Palette, st Style, u Units, icon, labe
 	e := ui.ButtonBase(c).Size(30, 30).Radius(st.ButtonRadius).Center().TextColor(p.HeaderText).
 		Label(label).Tooltip(label).Cursor(ui.CursorPointer)
 	if e.Pressed() {
-		st.Pressed.paint(e, p.Hover)
+		st.Pressed.paint(e, st.hover(p))
 	} else if e.Hovered() {
-		st.Hovered.paint(e, p.Hover)
+		st.Hovered.paint(e, st.hover(p))
 	}
 	e.Children(func() {
 		if svg := Icon(icon, u.IconSmall); svg != nil {
@@ -416,7 +424,7 @@ func (a *App) drawer(c *ui.Context, p Palette, st Style, u Units, width float32,
 	}
 	d := ui.Column(c.Key("kirigo-drawer")).Width(width).Shrink(0).AlignItems(ui.Stretch).Background(bg)
 	if !overlay {
-		d.BorderWidth(0, 1, 0, 0).BorderColor(p.Separator)
+		d.BorderWidth(0, 1, 0, 0).BorderColor(st.separator(p))
 	}
 	d.Children(func() {
 		a.header(c, p, st, u, ui.Transparent, true, false, func() {
@@ -427,16 +435,16 @@ func (a *App) drawer(c *ui.Context, p Palette, st Style, u Units, width float32,
 				row := ui.ButtonBase(c.Key(i)).Height(34).Radius(st.FrameRadius).Padding(0, u.LargeSpacing).
 					Label(act.Text).Cursor(ui.CursorPointer)
 				fg := p.Text
-				if act.Checked && st.SelectedText {
-					fg = p.AccentText
+				if act.Checked {
+					fg = st.selectedText(p)
 				}
 				switch {
 				case act.Checked:
-					st.Selected.paint(row, p.Accent)
+					st.Selected.paint(row, st.accent(p))
 				case row.Pressed():
-					st.Pressed.paint(row, p.Hover)
+					st.Pressed.paint(row, st.hover(p))
 				case row.Hovered():
-					st.Hovered.paint(row, p.Hover)
+					st.Hovered.paint(row, st.hover(p))
 				}
 				row.Transition(ui.ElementTransition{Colors: true, Duration: 120 * time.Millisecond})
 				row.Children(func() {

@@ -70,11 +70,22 @@ func TestSnapshots(t *testing.T) {
 	if out == "" {
 		t.Skip("SNAP_OUT not set")
 	}
-	for _, st := range []Style{Breeze, Darkly(kde.DarklyDefaults)} {
+	kde.Refresh()
+	aurora := kde.Settings{Scheme: kde.BreezeDark, BreezeNG: kde.BreezeNGDefaults}
+	aurora.BreezeNG.Variant = "aurora"
+	for _, st := range []Style{Breeze, Darkly(kde.DarklyDefaults), Aurora(aurora)} {
 		for name, w := range map[string]int{"wide": 1100, "narrow": 420} {
 			a := testApp()
 			a.Style = &st
-			tt := ui.NewTester(a.View, w, 520)
+			a.seeThrough = st.Translucent()
+			view := a.View
+			if a.seeThrough { // a wallpaper behind the glass
+				view = func(c *ui.Context) {
+					a.View(c)
+					c.Root().Background(ui.RGB(40, 44, 60))
+				}
+			}
+			tt := ui.NewTester(view, w, 520)
 			tt.Frame()
 			tt.Frame()
 			f, err := os.Create(filepath.Join(out, "kirigo-"+st.Name+"-"+name+".png"))
@@ -88,6 +99,7 @@ func TestSnapshots(t *testing.T) {
 }
 
 func TestStyleFor(t *testing.T) {
+	t.Cleanup(kde.Refresh) // the next tests read their own settings
 	home := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", home)
 	t.Setenv("XDG_CONFIG_DIRS", t.TempDir())
@@ -106,6 +118,21 @@ func TestStyleFor(t *testing.T) {
 	write("chiyukiappsrc", "[General]\nStyle=breeze\n")
 	if st := StyleFor(kde.Read(), "app"); st.Name != "breeze" || st.Translucent() {
 		t.Errorf("chiyukiappsrc's Breeze over Plasma's Darkly: %+v", st)
+	}
+	write("chiyukiappsrc", "")
+	write("kdeglobals", "[KDE]\nwidgetStyle=BreezeNG\n[Colors:Window]\nBackgroundNormal=30,30,36\n")
+	write("breezengrc", "[Common]\nVariant=Aurora\nAuroraAccentRight=true\n")
+	st = StyleFor(kde.Read(), "app")
+	if st.Name != "aurora" || st.ViewOpacity != 0.6 || st.DrawerOpacity != 0.5 || !st.Lights[0].Right || st.Lights[1].Right {
+		t.Errorf("Plasma's Breeze NG Aurora, dark: %+v", st)
+	}
+	write("breezengrc", "[Common]\nVariant=Aurora\nAuroraAiry=true\nAuroraFullSelection=true\n")
+	if st := StyleFor(kde.Read(), "app"); st.ViewOpacity != 0.38 || !st.SelectedWhite || st.Selected.Fill != 1 {
+		t.Errorf("Aurora Airy, full selection: %+v", st)
+	}
+	write("breezengrc", "[Common]\nVariant=Soft\n")
+	if st := StyleFor(kde.Read(), "app"); st.Name != "breeze" {
+		t.Errorf("Breeze NG Soft: %q, want Breeze until kiriGO has it", st.Name)
 	}
 	write("kdeglobals", "[KDE]\nwidgetStyle=Oxygen\n")
 	write("chiyukiappsrc", "[General]\nStyle=nonesuch\n")

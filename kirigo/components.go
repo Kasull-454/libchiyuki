@@ -37,7 +37,7 @@ const (
 func InlineMessage(c *ui.Context, pc *PageContext, kind MessageType, text string) ui.Element {
 	u := pc.App.units()
 	p := pc.Palette
-	color, icon := p.Accent, "dialog-information"
+	color, icon := pc.Style.accent(p), "dialog-information"
 	switch kind {
 	case Positive:
 		color, icon = p.Positive, "dialog-positive"

@@ -115,7 +115,7 @@ dei due riscrive l'altro (KConfig, salvando, perde i commenti). Un vecchio `chiy
 
 ```ini
 [General]
-# lo stile delle app kiriGO: breeze o darkly; se manca, quello di Plasma, se no breeze
+# lo stile delle app kiriGO: breeze, darkly o aurora; se manca, quello di Plasma, se no breeze
 Style=breeze
 # s, m, l, xl
 Scale=l
@@ -255,9 +255,21 @@ Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove voglio
   barra laterale, delle pagine e delle intestazioni (`DolphinSidebarOpacity`, `DolphinViewOpacity`,
   `ToolBarOpacity`). Sotto il 100% la finestra diventa traslucida e KWin la sfoca dietro
   (`glass`); dove KWin non sfoca, l'opacità non scende sotto il 90%. La traslucenza vale dalla
-  prossima apertura della finestra: una finestra aperta opaca resta opaca. Lo stile
-  è `App.Style` se l'app lo dà, se no `Style=` di `chiyukiappsrc`, se no quello che Plasma usa per le
-  applicazioni (`widgetStyle` di `kdeglobals`), quando kiriGO lo ha, se no Breeze;
+  prossima apertura della finestra: una finestra aperta opaca resta opaca; oppure `Aurora`, l'aspetto
+  Aurora di Breeze NG con le opzioni di `breezengrc` (`kde.Settings.BreezeNG`): vetro senza contorni
+  né linee di separazione, velature bianche come faccia di pulsanti e schede, angoli di 9 px,
+  l'accento di Breeze NG (più saturo, a luminosità fissa) come lastra chiara della riga scelta (o
+  pieno con il testo bianco, `AuroraFullSelection`), e due luci negli angoli in alto, l'accento e la
+  tinta accanto (`AuroraAccentRight` le scambia, `AuroraLights`, `AuroraAccentStrength`,
+  `AuroraSecondStrength` ne danno la forza). Corpo e barra laterale sono traslucidi come in Breeze NG:
+  60% e 50% sullo schema scuro, 40% su quello chiaro (`AuroraBodyOpacity`, `AuroraSidebarOpacity`;
+  Aurora Airy, `AuroraAiry`, toglie 22 punti al corpo sullo schema scuro). Le luci sono gradienti
+  lineari dagli angoli (MyGO non ha quelli radiali) e si vedono solo dove la finestra è traslucida;
+  niente grana né alone di focus a più anelli. Soft e Glass di Breeze NG non ci sono: con quelle
+  varianti si usa Breeze. Lo stile
+  è `App.Style` se l'app lo dà, se no `Style=` di `chiyukiappsrc`, se no quello simile a quello che
+  Plasma usa per le applicazioni (`widgetStyle` di `kdeglobals`): Darkly per Darkly, Aurora per Breeze
+  NG nella variante Aurora; se no Breeze;
   pulsanti della finestra di `controls` nelle intestazioni ai due lati.
 - `App.Menu`: il menu dell'app, nel menu globale di Plasma (`appmenu`), nel pulsante del menu
   dell'applicazione dell'intestazione (`N` nella disposizione di KWin, che apre il menu standard di

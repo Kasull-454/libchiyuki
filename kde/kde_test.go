@@ -181,3 +181,17 @@ func TestDarkly(t *testing.T) {
 		t.Errorf("darklyrc: %+v, want %+v", d, want)
 	}
 }
+
+func TestBreezeNG(t *testing.T) {
+	home, _ := setup(t)
+	if n := Read().BreezeNG; n != BreezeNGDefaults {
+		t.Errorf("no breezengrc: %+v", n)
+	}
+	writeConfig(t, home, "breezengrc", "[Common]\nVariant=Aurora\nAuroraAccentRight=true\nAuroraBodyOpacity=55\n"+
+		"AuroraSidebarOpacity=-1\nAuroraLights=300\nAuroraFullSelection=true\nWindowOpacity=80\n")
+	want := BreezeNGDefaults
+	want.Variant, want.AccentRight, want.BodyOpacity, want.FullSelection = "aurora", true, 55, true
+	if n := Read().BreezeNG; n != want {
+		t.Errorf("breezengrc: %+v, want %+v", n, want)
+	}
+}
