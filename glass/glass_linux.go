@@ -241,7 +241,7 @@ func (n *native) update(force bool) {
 		if blur && a.width > 0 && a.height > 0 {
 			rects = roundedRegion(int(a.x), int(a.y), int(a.width), int(a.height), r)
 		}
-		ok := n.setRegion(gdkWin, rects)
+		ok := n.setRegion(gdkWin, rects, int(a.x), int(a.y))
 		debugf("region %v blur=%v ok=%v", rects, blur, ok)
 		w.mu.Lock()
 		changed := w.blurred != (ok && blur)
@@ -255,8 +255,11 @@ func (n *native) update(force bool) {
 }
 
 // setRegion asks KWin to blur rects behind the window, or nothing for
-// none. It reports whether the compositor has the means.
-func (n *native) setRegion(gdkWin uintptr, rects [][4]int) bool {
+// none. It reports whether the compositor has the means. (ox, oy) is where
+// the content starts in the window, inside GTK's shadow: KWin takes the
+// region of a Wayland window from there, from its window geometry (as GTK
+// sets it, without the shadow), not from the surface's corner.
+func (n *native) setRegion(gdkWin uintptr, rects [][4]int, ox, oy int) bool {
 	g := &gtk
 	display := g.widgetDisplay(n.win)
 	switch {
@@ -272,7 +275,11 @@ func (n *native) setRegion(gdkWin uintptr, rects [][4]int) bool {
 			}
 			n.wl = wl
 		}
-		return n.wl.set(rects)
+		moved := make([][4]int, len(rects))
+		for i, r := range rects {
+			moved[i] = [4]int{r[0] - ox, r[1] - oy, r[2], r[3]}
+		}
+		return n.wl.set(moved)
 	case g.x11DisplayT != nil && g.typeIsA(display, g.x11DisplayT()):
 		prop := g.atomIntern("_KDE_NET_WM_BLUR_BEHIND_REGION", false)
 		if rects == nil {
