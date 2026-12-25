@@ -169,3 +169,15 @@ func TestPrefs(t *testing.T) {
 		t.Errorf("outside Plasma: %+v %v", p, p.Layout)
 	}
 }
+
+func TestDarkly(t *testing.T) {
+	home, _ := setup(t)
+	if d := Read().Darkly; d != DarklyDefaults {
+		t.Errorf("no darklyrc: %+v", d)
+	}
+	writeConfig(t, home, "darklyrc", "[Common]\nCornerRadius=8\n[Style]\nDolphinViewOpacity=60\nMenuOpacity=80\nDolphinSidebarOpacity=300\n")
+	want := Darkly{CornerRadius: 8, SidebarOpacity: 100, ViewOpacity: 60, ToolBarOpacity: 100, MenuOpacity: 80}
+	if d := Read().Darkly; d != want {
+		t.Errorf("darklyrc: %+v, want %+v", d, want)
+	}
+}

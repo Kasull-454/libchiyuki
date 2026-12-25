@@ -26,6 +26,22 @@ type Style struct {
 	CardShadow float32
 	// Message tints an InlineMessage with its kind's color.
 	Message Tint
+	// SelectedText writes the chosen row in the accent's text color, for
+	// a Selected that fills it with the accent.
+	SelectedText bool
+
+	// DrawerOpacity, ViewOpacity and HeaderOpacity are the opacity of the
+	// drawer's, the pages' and their headers' backgrounds: 1 is opaque.
+	// Below 1 the window is translucent and KWin blurs behind it (package
+	// glass); a window made while the style was opaque stays opaque.
+	DrawerOpacity, ViewOpacity, HeaderOpacity float32
+	// WindowRadius rounds a translucent window's corners.
+	WindowRadius float32
+}
+
+// Translucent reports whether the style draws through the window.
+func (s Style) Translucent() bool {
+	return s.DrawerOpacity < 1 || s.ViewOpacity < 1 || s.HeaderOpacity < 1
 }
 
 // Tint is a highlight in one color: its fill's and its outline's alphas
@@ -54,20 +70,49 @@ var Breeze = Style{
 	Frame:        0.25,
 	CardShadow:   0.1,
 	Message:      Tint{Fill: 0.16, Outline: 0.55},
+
+	DrawerOpacity: 1, ViewOpacity: 1, HeaderOpacity: 1,
 }
 
-// Styles are the styles kiriGO has, by their key.
-var Styles = map[string]Style{Breeze.Name: Breeze}
+// Darkly is the Darkly style with options d (darklyrc): corners of its
+// radius, the chosen row filled with the accent, tints without outlines,
+// cards with a shadow, and its sidebar's, view's and tool bars' opacity.
+func Darkly(d kde.Darkly) Style {
+	r := float32(d.CornerRadius)
+	return Style{
+		Name:         "darkly",
+		FrameRadius:  r,
+		ButtonRadius: max(r-2, 0), // inside Darkly's 2-pixel frame
+		Selected:     Tint{Fill: 1},
+		Hovered:      Tint{Fill: 0.2},
+		Pressed:      Tint{Fill: 0.35},
+		Frame:        0.25,
+		CardShadow:   0.2,
+		Message:      Tint{Fill: 0.2},
+		SelectedText: true,
+
+		DrawerOpacity: float32(d.SidebarOpacity) / 100,
+		ViewOpacity:   float32(d.ViewOpacity) / 100,
+		HeaderOpacity: float32(d.ToolBarOpacity) / 100,
+		WindowRadius:  r,
+	}
+}
+
+// Styles are the styles kiriGO has, by their key, made from the settings.
+var Styles = map[string]func(kde.Settings) Style{
+	Breeze.Name: func(kde.Settings) Style { return Breeze },
+	"darkly":    func(s kde.Settings) Style { return Darkly(s.Darkly) },
+}
 
 // StyleFor is the style of app (its identifier, or its name) in the
 // settings s: chiyukirc's Style, else the one of Plasma's application
 // style's name, else Breeze.
 func StyleFor(s kde.Settings, app string) Style {
-	if st, ok := Styles[s.Prefs(app).Style]; ok {
-		return st
+	if f, ok := Styles[s.Prefs(app).Style]; ok {
+		return f(s)
 	}
-	if st, ok := Styles[strings.ToLower(s.WidgetStyle)]; ok {
-		return st
+	if f, ok := Styles[strings.ToLower(s.WidgetStyle)]; ok {
+		return f(s)
 	}
 	return Breeze
 }

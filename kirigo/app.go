@@ -8,6 +8,7 @@ import (
 
 	"github.com/Kasull-454/libchiyuki/appmenu"
 	"github.com/Kasull-454/libchiyuki/controls"
+	"github.com/Kasull-454/libchiyuki/glass"
 	"github.com/Kasull-454/libchiyuki/kde"
 	"github.com/Kasull-454/libchiyuki/plasma"
 )
@@ -133,14 +134,19 @@ type App struct {
 	// theme is MyGO's theme in the style, made from base for style.
 	theme struct {
 		base  *ui.Theme
-		style string
+		style Style
 		t     *ui.Theme
 	}
+	// glass is the window where the style was translucent when NewWindow
+	// made it.
+	glass *glass.Window
 }
 
 // NewWindow makes the app's window, its content the app's view: frameless,
 // as the app draws its headers and the window's buttons, with GTK's menu
-// bar hidden (its shortcuts still work).
+// bar hidden (its shortcuts still work). Where the style is translucent
+// (Style.Translucent) the window is too, blurred behind by KWin (package
+// glass).
 func (a *App) NewWindow(o mygo.WindowOptions) *mygo.Window {
 	if o.Title == "" {
 		o.Title = a.Title
@@ -154,6 +160,11 @@ func (a *App) NewWindow(o mygo.WindowOptions) *mygo.Window {
 	o.Content = ui.View(a.View)
 	o.Frameless = true
 	o.AutoHideMenuBar = true
+	if st := a.CurrentStyle(); st.Translucent() {
+		a.glass = glass.NewWindow(o, glass.Options{Radius: int(st.WindowRadius + 0.5)})
+		a.Window = a.glass.Window
+		return a.Window
+	}
 	a.Window = mygo.NewWindow(o)
 	return a.Window
 }
@@ -199,10 +210,23 @@ func (a *App) CurrentStyle() Style {
 // only when either changes.
 func (a *App) styledTheme(st Style) *ui.Theme {
 	base := plasma.CurrentTheme()
-	if a.theme.t == nil || a.theme.base != base || a.theme.style != st.Name {
-		a.theme.base, a.theme.style, a.theme.t = base, st.Name, st.Theme(base)
+	if a.theme.t == nil || a.theme.base != base || a.theme.style != st {
+		a.theme.base, a.theme.style, a.theme.t = base, st, st.Theme(base)
 	}
 	return a.theme.t
+}
+
+// opacity is how opaque a background of opacity op is drawn: opaque in a
+// window that is not translucent, and no less than 0.9 where KWin does not
+// blur behind it, so that the text reads.
+func (a *App) opacity(op float32) float32 {
+	switch {
+	case a.glass == nil || op >= 1:
+		return 1
+	case !a.glass.Blurred():
+		return max(op, 0.9)
+	}
+	return op
 }
 
 // View is the app's view: give it to a window as ui.View(app.View) where
@@ -242,7 +266,12 @@ func (a *App) View(c *ui.Context) {
 		a.drawerOpen = false
 	}
 
-	frame := ui.Row(c).Fill().AlignItems(ui.Stretch).Background(p.Window)
+	frame := ui.Row(c).Fill().AlignItems(ui.Stretch)
+	if a.glass != nil {
+		frame.Radius(a.glass.Radius()).Clip()
+	} else {
+		frame.Background(p.Window)
+	}
 	frame.Children(func() {
 		left := true // the window's left buttons go in the first header
 		if wide && hasDrawer {
@@ -304,7 +333,7 @@ func (a *App) header(c *ui.Context, p Palette, st Style, u Units, bg ui.Color, l
 // column is a page of the row.
 func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i int, width float32, left, right, back, menu, wide bool) {
 	col := ui.Column(c.Key("kirigo-page-" + pg.key())).AlignItems(ui.Stretch).Shrink(0).
-		Background(p.View).
+		Background(p.View.Alpha(a.opacity(st.ViewOpacity))).
 		Transition(ui.ElementTransition{
 			Enter:     &ui.Motion{X: 48},
 			Exit:      &ui.Motion{X: 48},
@@ -316,7 +345,7 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 		col.Grow(1).MinWidth(0)
 	}
 	col.Children(func() {
-		a.header(c, p, st, u, p.Header, left, right, func() {
+		a.header(c, p, st, u, p.Header.Alpha(a.opacity(st.HeaderOpacity)), left, right, func() {
 			if back {
 				if a.iconButton(c, p, st, u, "go-previous", "Indietro").Clicked() {
 					a.Pages.PopTo(i - 1)
@@ -381,9 +410,9 @@ func (a *App) iconButton(c *ui.Context, p Palette, st Style, u Units, icon, labe
 
 // drawer is the global drawer as a sidebar, or inside the overlay.
 func (a *App) drawer(c *ui.Context, p Palette, st Style, u Units, width float32, overlay bool) {
-	bg := p.Window
-	if overlay {
-		bg = p.Window
+	bg := p.Window // opaque over the pages
+	if !overlay {
+		bg = bg.Alpha(a.opacity(st.DrawerOpacity))
 	}
 	d := ui.Column(c.Key("kirigo-drawer")).Width(width).Shrink(0).AlignItems(ui.Stretch).Background(bg)
 	if !overlay {
@@ -398,6 +427,9 @@ func (a *App) drawer(c *ui.Context, p Palette, st Style, u Units, width float32,
 				row := ui.ButtonBase(c.Key(i)).Height(34).Radius(st.FrameRadius).Padding(0, u.LargeSpacing).
 					Label(act.Text).Cursor(ui.CursorPointer)
 				fg := p.Text
+				if act.Checked && st.SelectedText {
+					fg = p.AccentText
+				}
 				switch {
 				case act.Checked:
 					st.Selected.paint(row, p.Accent)

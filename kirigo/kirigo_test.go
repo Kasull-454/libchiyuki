@@ -64,23 +64,26 @@ func contains(list []string, s string) bool {
 	return false
 }
 
-// TestSnapshots writes the app wide and narrow to $SNAP_OUT.
+// TestSnapshots writes the app wide and narrow, in each style, to $SNAP_OUT.
 func TestSnapshots(t *testing.T) {
 	out := os.Getenv("SNAP_OUT")
 	if out == "" {
 		t.Skip("SNAP_OUT not set")
 	}
-	for name, w := range map[string]int{"wide": 1100, "narrow": 420} {
-		a := testApp()
-		tt := ui.NewTester(a.View, w, 520)
-		tt.Frame()
-		tt.Frame()
-		f, err := os.Create(filepath.Join(out, "kirigo-"+name+".png"))
-		if err != nil {
-			t.Fatal(err)
+	for _, st := range []Style{Breeze, Darkly(kde.DarklyDefaults)} {
+		for name, w := range map[string]int{"wide": 1100, "narrow": 420} {
+			a := testApp()
+			a.Style = &st
+			tt := ui.NewTester(a.View, w, 520)
+			tt.Frame()
+			tt.Frame()
+			f, err := os.Create(filepath.Join(out, "kirigo-"+st.Name+"-"+name+".png"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			png.Encode(f, tt.Image())
+			f.Close()
 		}
-		png.Encode(f, tt.Image())
-		f.Close()
 	}
 }
 
@@ -94,9 +97,15 @@ func TestStyleFor(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("kdeglobals", "[KDE]\nwidgetStyle=Breeze\n")
-	if st := StyleFor(kde.Read(), "app"); st.Name != "breeze" {
-		t.Errorf("Plasma's Breeze: %q", st.Name)
+	write("kdeglobals", "[KDE]\nwidgetStyle=Darkly\n")
+	write("darklyrc", "[Common]\nCornerRadius=8\n[Style]\nDolphinViewOpacity=60\n")
+	st := StyleFor(kde.Read(), "app")
+	if st.Name != "darkly" || st.FrameRadius != 8 || st.ButtonRadius != 6 || st.ViewOpacity != 0.6 || !st.Translucent() {
+		t.Errorf("Plasma's Darkly: %+v", st)
+	}
+	write("chiyukirc", "[General]\nStyle=breeze\n")
+	if st := StyleFor(kde.Read(), "app"); st.Name != "breeze" || st.Translucent() {
+		t.Errorf("chiyukirc's Breeze over Plasma's Darkly: %+v", st)
 	}
 	write("kdeglobals", "[KDE]\nwidgetStyle=Oxygen\n")
 	write("chiyukirc", "[General]\nStyle=nonesuch\n")

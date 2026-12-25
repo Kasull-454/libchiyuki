@@ -40,6 +40,9 @@ type Settings struct {
 	// WidgetStyle is Plasma's application style (kdeglobals' widgetStyle,
 	// as "Breeze" or "Darkly"); "" outside Plasma.
 	WidgetStyle string
+	// Darkly are the Darkly style's options (darklyrc), its defaults
+	// where the file has none.
+	Darkly Darkly
 
 	// prefs are the user's choices from chiyukirc (Settings.Prefs).
 	prefs chiyukiPrefs
@@ -65,6 +68,7 @@ func Read() Settings {
 	s := Settings{Plasma: IsPlasma(), Layout: ChiyukiLayout, Scheme: BreezeLight, RecolorThemeIcons: true}
 	s.IconTheme = readIconTheme(s.Plasma)
 	s.prefs = readPrefs(ReadConfig("chiyukirc"))
+	s.Darkly = readDarkly(ReadConfig("darklyrc"))
 	if !s.Plasma {
 		return s
 	}
@@ -125,7 +129,7 @@ var cache struct {
 }
 
 // watched are the files the settings come from.
-var watched = []string{"kwinrc", "kdeglobals", "kdecoration_mygoterialrc", "gtk-3.0/settings.ini", "gtk-4.0/settings.ini", "chiyukirc"}
+var watched = []string{"kwinrc", "kdeglobals", "kdecoration_mygoterialrc", "gtk-3.0/settings.ini", "gtk-4.0/settings.ini", "chiyukirc", "darklyrc"}
 
 // stamp is the size and time of the watched files, to tell a change.
 func stamp() string {
@@ -173,7 +177,7 @@ func Refresh() {
 func (s Settings) Equal(o Settings) bool {
 	return s.Plasma == o.Plasma && s.Layout.String() == o.Layout.String() &&
 		s.Accent == o.Accent && s.HasAccent == o.HasAccent && s.ColorScheme == o.ColorScheme &&
-		s.IconTheme == o.IconTheme && s.WidgetStyle == o.WidgetStyle && s.Scheme == o.Scheme && s.RecolorThemeIcons == o.RecolorThemeIcons &&
+		s.IconTheme == o.IconTheme && s.WidgetStyle == o.WidgetStyle && s.Darkly == o.Darkly && s.Scheme == o.Scheme && s.RecolorThemeIcons == o.RecolorThemeIcons &&
 		reflect.DeepEqual(s.prefs, o.prefs)
 }
 
