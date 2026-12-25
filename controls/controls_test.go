@@ -228,7 +228,7 @@ func TestPrefs(t *testing.T) {
 	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
 	write := func(body string) {
 		t.Helper()
-		if err := os.WriteFile(filepath.Join(home, "chiyukirc"), []byte(body), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(home, "chiyukiappsrc"), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		kde.Refresh()
@@ -238,7 +238,7 @@ func TestPrefs(t *testing.T) {
 
 	b := &Bar{Window: &fakeWindow{}, AppID: "test"}
 	if got := b.layout().String(); got != "X|IA" {
-		t.Errorf("chiyukirc layout: %s", got)
+		t.Errorf("chiyukiappsrc layout: %s", got)
 	}
 	if b.scale() != Scales["l"] {
 		t.Errorf("scale %v", b.scale())

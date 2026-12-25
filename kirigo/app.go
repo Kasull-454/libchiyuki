@@ -125,7 +125,7 @@ type App struct {
 	// Style is how the app draws its widgets; nil is the user's choice
 	// (StyleFor).
 	Style *Style
-	// AppID names the app's group in chiyukirc ([App][AppID]); "" is the
+	// AppID names the app's group in chiyukiappsrc ([App][AppID]); "" is the
 	// app's name (mygo.App.Name).
 	AppID string
 

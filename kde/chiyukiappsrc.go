@@ -5,7 +5,12 @@ import (
 	"strings"
 )
 
-// Prefs are the choices the user makes, in chiyukirc, for all Chiyuki apps
+// PrefsFile is the file of the choices of the libchiyuki apps. It was
+// chiyukirc, which the Chiyuki Qt style used too; the style now has
+// chiyukistylerc, so that neither rewrites the other's file.
+const PrefsFile = "chiyukiappsrc"
+
+// Prefs are the choices the user makes, in chiyukiappsrc, for all Chiyuki apps
 // or for one. An empty field is no choice: the app's own, then KDE's.
 //
 //	[General]
@@ -33,7 +38,7 @@ type Prefs struct {
 	// "recolor" or "own".
 	ThemeColors string
 	// Layout is the buttons' layout in Chiyuki apps, over KWin's: a side
-	// chiyukirc does not set is KWin's. nil where it sets neither.
+	// chiyukiappsrc does not set is KWin's. nil where it sets neither.
 	Layout *Layout
 	// Hidden are the buttons left out of every layout.
 	Hidden []Button
@@ -41,14 +46,14 @@ type Prefs struct {
 	NoGlobalMenu bool
 }
 
-// prefsLayer is one group of chiyukirc: nil is a key it does not set.
+// prefsLayer is one group of chiyukiappsrc: nil is a key it does not set.
 type prefsLayer struct {
 	style, scale, icons, themeColors *string
 	left, right, hidden              *[]Button
 	globalMenu                       *bool
 }
 
-// chiyukiPrefs are chiyukirc's groups: [General] and one per app.
+// chiyukiPrefs are chiyukiappsrc's groups: [General] and one per app.
 type chiyukiPrefs struct {
 	general prefsLayer
 	apps    map[string]prefsLayer
@@ -141,7 +146,7 @@ func (l prefsLayer) over(o prefsLayer) prefsLayer {
 }
 
 // Prefs are the user's choices for the app app (its identifier, or its
-// name): [General] of chiyukirc, with the app's group over it.
+// name): [General] of chiyukiappsrc, with the app's group over it.
 func (s Settings) Prefs(app string) Prefs {
 	l := s.prefs.general
 	if a, ok := s.prefs.apps[app]; ok && app != "" {
@@ -177,7 +182,7 @@ func (s Settings) Prefs(app string) Prefs {
 	return p
 }
 
-// PrefsApps are the apps that have a group in chiyukirc, sorted.
+// PrefsApps are the apps that have a group in chiyukiappsrc, sorted.
 func (s Settings) PrefsApps() []string {
 	ids := make([]string, 0, len(s.prefs.apps))
 	for id := range s.prefs.apps {

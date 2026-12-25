@@ -140,10 +140,10 @@ func TestPrefs(t *testing.T) {
 	home, sys := setup(t)
 	writeConfig(t, home, "kwinrc", "[org.kde.kdecoration2]\nButtonsOnLeft=M\nButtonsOnRight=FIAX\n")
 	if p := Read().Prefs("app"); p.Layout != nil || p.Hidden != nil || p.Scale != "" || p.NoGlobalMenu {
-		t.Errorf("no chiyukirc: %+v", p)
+		t.Errorf("no chiyukiappsrc: %+v", p)
 	}
-	writeConfig(t, sys, "chiyukirc", "[General]\nScale=xl\n")
-	writeConfig(t, home, "chiyukirc", "[General]\nStyle=Breeze\nScale=L\nIcons=chiyuki\nThemeColors=bogus\n"+
+	writeConfig(t, sys, "chiyukiappsrc", "[General]\nScale=xl\n")
+	writeConfig(t, home, "chiyukiappsrc", "[General]\nStyle=Breeze\nScale=L\nIcons=chiyuki\nThemeColors=bogus\n"+
 		"ButtonsOnRight=IAX\nHiddenButtons=FS\nGlobalMenu=false\n\n"+
 		"[App][org.example.kirigo]\nStyle=darkly\nHiddenButtons=\nGlobalMenu=true\nIcons=theme\n")
 	s := Read()

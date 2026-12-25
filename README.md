@@ -106,10 +106,12 @@ sempre le icone della specifica.
 I tooltip sono in italiano o in inglese secondo la lingua dell'app; un'app può passare le sue
 traduzioni con `Bar.Labels`.
 
-#### Preferenze comuni: `chiyukirc`
+#### Preferenze comuni: `chiyukiappsrc`
 
-`~/.config/chiyukirc` (con la cascata di `/etc/xdg`, come gli altri file KConfig) dà le stesse scelte
-a tutte le app libchiyuki, o a una sola:
+`~/.config/chiyukiappsrc` (con la cascata di `/etc/xdg`, come gli altri file KConfig) dà le stesse scelte
+a tutte le app libchiyuki, o a una sola. Il nome è in `kde.PrefsFile`. Prima era `chiyukirc`, che però
+usava anche lo stile Qt Chiyuki: ora lo stile ha `chiyukistylerc` e le app `chiyukiappsrc`, così nessuno
+dei due riscrive l'altro (KConfig, salvando, perde i commenti). Un vecchio `chiyukirc` non si legge più.
 
 ```ini
 [General]
@@ -137,7 +139,7 @@ Nei file KConfig i commenti vanno su una riga a parte: dopo un valore farebbero 
 
 Una chiave nel gruppo dell'app vale al posto della stessa chiave in `[General]`; i valori che non
 conosce la libreria li ignora. L'ordine è: quello che l'app imposta nel `Bar` (di solito viene da
-un'impostazione dell'app stessa), poi `chiyukirc`, poi KDE. Fanno eccezione i pulsanti nascosti, che
+un'impostazione dell'app stessa), poi `chiyukiappsrc`, poi KDE. Fanno eccezione i pulsanti nascosti, che
 mancano sempre, anche se l'app dà la sua `Bar.Layout`. Il file si rilegge quando cambia, come
 `kwinrc`. `GlobalMenu` vale dalla prossima apertura della finestra. Un programma che scrive il file
 può chiamare `kde.Refresh()` per vederlo subito.
@@ -239,7 +241,7 @@ Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove voglio
   `ToolBarOpacity`). Sotto il 100% la finestra diventa traslucida e KWin la sfoca dietro
   (`glass`); dove KWin non sfoca, l'opacità non scende sotto il 90%. La traslucenza vale dalla
   prossima apertura della finestra: una finestra aperta opaca resta opaca. Lo stile
-  è `App.Style` se l'app lo dà, se no `Style=` di `chiyukirc`, se no quello che Plasma usa per le
+  è `App.Style` se l'app lo dà, se no `Style=` di `chiyukiappsrc`, se no quello che Plasma usa per le
   applicazioni (`widgetStyle` di `kdeglobals`), quando kiriGO lo ha, se no Breeze;
   pulsanti della finestra di `controls` nelle intestazioni ai due lati.
 - `App.Menu`: il menu dell'app, nel menu globale di Plasma (`appmenu`), nel pulsante del menu
@@ -254,12 +256,28 @@ Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove voglio
 go run ./examples/kirigo    # demo: gemme, impostazioni, informazioni, con un menu File/Visualizza/Aiuto
 ```
 
+## kiriGO-cfg (`cmd/kirigo-cfg`, prova)
+
+Il dummy dell'editor delle preferenze comuni: legge `chiyukiappsrc` e mostra nel cassetto «Tutte le app»
+(`[General]`), un'app per ogni gruppo e «Aggiungi app…». Ogni pagina ha le scelte divise per sezione
+(Aspetto, Icone, Pulsanti della finestra, Menu): la prima voce di ognuna è quello che si eredita e da
+dove («Eredita: Darkly (da Tutte le app)», «Come in KDE»). Per i pulsanti si scelgono «Personalizzati»
+e si scrivono le lettere di KWin, controllate. «Anteprima» mostra una scheda nello stile scelto e una
+barra del titolo con i pulsanti; «Il file» mostra quello che verrebbe scritto.
+
+**Non scrive niente**: le modifiche restano in memoria. Gli stili disponibili vengono da
+`kirigo.Styles`; Chiyuki compare come «in arrivo» finché kiriGO non lo ha. Il nome del file è `kde.PrefsFile`.
+
+```sh
+go run ./cmd/kirigo-cfg
+```
+
 ## Impostazioni Chiyuki (`cmd/chiyuki-settings`, in costruzione)
 
 L'app che riunisce le impostazioni dell'aspetto Chiyuki, come fanno darkly-settings e klassy-settings
 per i loro. È fatta con kiriGO e ha una pagina per ognuno di questi:
 
-- **App Chiyuki**: `chiyukirc`, prima `[General]` e poi il gruppo di ogni app. Per ora la pagina mostra
+- **App Chiyuki**: `chiyukiappsrc`, prima `[General]` e poi il gruppo di ogni app. Per ora la pagina mostra
   solo i valori; la modifica arriverà dopo;
 - **Stile delle applicazioni** e **Decorazione delle finestre**: sono moduli Qt (KCM), che una finestra
   MyGO non può contenere, quindi il pulsante della pagina li apre in una finestra a parte con

@@ -112,12 +112,12 @@ type Bar struct {
 	// KDEMenu opens AppMenu as KDE does; nil is the bar's own (the menu
 	// exported for the window).
 	KDEMenu MenuShower
-	// AppID names the app's group in chiyukirc ([App][AppID]); "" is the
+	// AppID names the app's group in chiyukiappsrc ([App][AppID]); "" is the
 	// app's name (mygo.App.Name).
 	AppID string
 }
 
-// prefs are the user's choices in chiyukirc for this app. A field the app
+// prefs are the user's choices in chiyukiappsrc for this app. A field the app
 // sets in the Bar wins over them, except the hidden buttons, which are
 // always left out.
 func (b *Bar) prefs() kde.Prefs {

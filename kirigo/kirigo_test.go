@@ -103,12 +103,12 @@ func TestStyleFor(t *testing.T) {
 	if st.Name != "darkly" || st.FrameRadius != 8 || st.ButtonRadius != 6 || st.ViewOpacity != 0.6 || !st.Translucent() {
 		t.Errorf("Plasma's Darkly: %+v", st)
 	}
-	write("chiyukirc", "[General]\nStyle=breeze\n")
+	write("chiyukiappsrc", "[General]\nStyle=breeze\n")
 	if st := StyleFor(kde.Read(), "app"); st.Name != "breeze" || st.Translucent() {
-		t.Errorf("chiyukirc's Breeze over Plasma's Darkly: %+v", st)
+		t.Errorf("chiyukiappsrc's Breeze over Plasma's Darkly: %+v", st)
 	}
 	write("kdeglobals", "[KDE]\nwidgetStyle=Oxygen\n")
-	write("chiyukirc", "[General]\nStyle=nonesuch\n")
+	write("chiyukiappsrc", "[General]\nStyle=nonesuch\n")
 	if st := StyleFor(kde.Read(), "app"); st.Name != "breeze" {
 		t.Errorf("unknown styles: %q, want Breeze", st.Name)
 	}

@@ -44,7 +44,7 @@ type Settings struct {
 	// where the file has none.
 	Darkly Darkly
 
-	// prefs are the user's choices from chiyukirc (Settings.Prefs).
+	// prefs are the user's choices from chiyukiappsrc (Settings.Prefs).
 	prefs chiyukiPrefs
 }
 
@@ -67,7 +67,7 @@ func IsPlasma() bool {
 func Read() Settings {
 	s := Settings{Plasma: IsPlasma(), Layout: ChiyukiLayout, Scheme: BreezeLight, RecolorThemeIcons: true}
 	s.IconTheme = readIconTheme(s.Plasma)
-	s.prefs = readPrefs(ReadConfig("chiyukirc"))
+	s.prefs = readPrefs(ReadConfig(PrefsFile))
 	s.Darkly = readDarkly(ReadConfig("darklyrc"))
 	if !s.Plasma {
 		return s
@@ -129,7 +129,7 @@ var cache struct {
 }
 
 // watched are the files the settings come from.
-var watched = []string{"kwinrc", "kdeglobals", "kdecoration_mygoterialrc", "gtk-3.0/settings.ini", "gtk-4.0/settings.ini", "chiyukirc", "darklyrc"}
+var watched = []string{"kwinrc", "kdeglobals", "kdecoration_mygoterialrc", "gtk-3.0/settings.ini", "gtk-4.0/settings.ini", PrefsFile, "darklyrc"}
 
 // stamp is the size and time of the watched files, to tell a change.
 func stamp() string {
@@ -166,7 +166,7 @@ func Current() Settings {
 }
 
 // Refresh makes the next Current read the files again, without waiting
-// for its check: for a tool that has just written chiyukirc.
+// for its check: for a tool that has just written chiyukiappsrc.
 func Refresh() {
 	cache.Lock()
 	cache.read = false

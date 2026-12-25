@@ -18,7 +18,7 @@ func TestPages(t *testing.T) {
 	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
 	t.Setenv("LANG", "en_US.UTF-8")
 	t.Setenv("LC_ALL", "en_US.UTF-8")
-	if err := os.WriteFile(filepath.Join(home, "chiyukirc"),
+	if err := os.WriteFile(filepath.Join(home, "chiyukiappsrc"),
 		[]byte("[General]\nScale=l\nHiddenButtons=FS\n\n[App][kirigo]\nGlobalMenu=false\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

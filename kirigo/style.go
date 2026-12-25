@@ -11,7 +11,7 @@ import (
 // Style is how kiriGO draws its widgets, after a Qt application style: the
 // shapes, outlines and tints. The colors stay the color scheme's.
 type Style struct {
-	// Name is the style's key in chiyukirc's Style ("breeze").
+	// Name is the style's key in chiyukiappsrc's Style ("breeze").
 	Name string
 	// FrameRadius rounds cards, messages and the drawer's rows;
 	// ButtonRadius buttons and the headers' tool buttons.
@@ -105,7 +105,7 @@ var Styles = map[string]func(kde.Settings) Style{
 }
 
 // StyleFor is the style of app (its identifier, or its name) in the
-// settings s: chiyukirc's Style, else the one of Plasma's application
+// settings s: chiyukiappsrc's Style, else the one of Plasma's application
 // style's name, else Breeze.
 func StyleFor(s kde.Settings, app string) Style {
 	if f, ok := Styles[s.Prefs(app).Style]; ok {

@@ -1,6 +1,6 @@
 // Command chiyuki-settings, Chiyuki Settings, is where the user sets the
 // Chiyuki look in one place, as darkly-settings and klassy-settings do for
-// theirs: the libchiyuki apps' choices (chiyukirc), and the Qt application
+// theirs: the libchiyuki apps' choices (chiyukiappsrc), and the Qt application
 // style's and the KWin window decoration's settings, which open in their
 // own window (kcmshell6).
 package main
@@ -17,7 +17,7 @@ import (
 	"github.com/Kasull-454/libchiyuki/kirigo"
 )
 
-// AppID names the app: its desktop file and its group in chiyukirc.
+// AppID names the app: its desktop file and its group in chiyukiappsrc.
 const AppID = "chiyuki-settings"
 
 //go:embed locales/*.json

@@ -40,7 +40,7 @@ func modulePage(m module, title, explain, notInUse string) *kirigo.Page {
 	}
 }
 
-// appsPage shows chiyukirc: [General], then each app's group.
+// appsPage shows chiyukiappsrc: [General], then each app's group.
 func (s *settings) appsPage() *kirigo.Page {
 	return &kirigo.Page{
 		Title: tr("apps"),
