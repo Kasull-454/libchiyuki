@@ -223,3 +223,23 @@ func TestBarePageAndRichDrawer(t *testing.T) {
 		t.Errorf("the heading's button ran %d times", added)
 	}
 }
+
+// TestTranslucentTakesClicks: the lights of a translucent style lie over
+// the window, under the pages; the pointer must go through them.
+func TestTranslucentTakesClicks(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	a := testApp()
+	st := Aurora(kde.Current())
+	a.Style, a.seeThrough = &st, true
+	clicked := false
+	a.Drawer[1].Do = func() { clicked = true }
+	tt := ui.NewTester(a.View, 1100, 600)
+	tt.Frame()
+	if err := tt.Click("Altro"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !clicked {
+		t.Error("a click on the drawer did not reach it in a translucent window")
+	}
+}

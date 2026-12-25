@@ -58,6 +58,10 @@ type Page struct {
 	// scroll and the margins: for a view that fills the page, as a
 	// terminal or a map.
 	Bare bool
+	// Background is the page's color in place of the scheme's view, under
+	// its header too, which then draws none: a terminal's background, so
+	// that header and content are one surface. Zero is the scheme's.
+	Background ui.Color
 }
 
 func (p *Page) key() string {
@@ -295,7 +299,9 @@ func (a *App) View(c *ui.Context) {
 		win = a.Window
 	}
 	a.bar.Window = win
-	a.bar.Colors = controls.Colors{Text: p.HeaderText} // the rest Plasma's
+	// The icons at rest in the header's text, fainter: Plasma's inactive
+	// text is all but lost on glass. The rest Plasma's.
+	a.bar.Colors = controls.Colors{Text: p.HeaderText, Muted: p.HeaderText.Alpha(0.75)}
 	a.bar.HeaderH = u.HeaderHeight
 	a.bar.AppMenu = a.Menu
 	a.bar.KDEMenu = nil // the bar's own
@@ -395,7 +401,7 @@ func (a *App) header(c *ui.Context, p Palette, st Style, u Units, bg ui.Color, l
 // column is a page of the row.
 func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i int, width float32, left, right, back, menu, wide bool) {
 	col := ui.Column(c.Key("kirigo-page-" + pg.key())).AlignItems(ui.Stretch).Shrink(0).
-		Background(p.View.Alpha(a.opacity(st.ViewOpacity))).
+		Background(a.pageBackground(p, st, pg)).
 		Transition(ui.ElementTransition{
 			Enter:     &ui.Motion{X: 48},
 			Exit:      &ui.Motion{X: 48},
@@ -407,7 +413,14 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 		col.Grow(1).MinWidth(0)
 	}
 	col.Children(func() {
-		a.header(c, p, st, u, p.Header.Alpha(a.opacity(st.HeaderOpacity)), left, right, func() {
+		headerBg := p.Header.Alpha(a.opacity(st.HeaderOpacity))
+		if st.Seamless {
+			headerBg = ui.Transparent // the page's own background, with no seam: Header and View differ in most schemes
+		}
+		if pg.Background != (ui.Color{}) {
+			headerBg = ui.Transparent // the page's own color, under its header too
+		}
+		a.header(c, p, st, u, headerBg, left, right, func() {
 			if back {
 				if a.iconButton(c, p, st, u, "go-previous", "Indietro").Clicked() {
 					a.Pages.PopTo(i - 1)
@@ -485,6 +498,20 @@ func (a *App) actionButton(c *ui.Context, p Palette, st Style, u Units, act Acti
 	return e
 }
 
+// pageBackground is page pg's color: its own, else the scheme's view, as
+// opaque as the style makes the pages.
+func (a *App) pageBackground(p Palette, st Style, pg *Page) ui.Color {
+	if pg.Background != (ui.Color{}) {
+		return pg.Background
+	}
+	return p.View.Alpha(a.opacity(st.ViewOpacity))
+}
+
+// Opacity is how opaque the pages are drawn now: the style's, in a window
+// that is translucent, 1 in one that is not, as the pages' own colors
+// (Page.Background) should be.
+func (a *App) Opacity() float32 { return a.opacity(a.CurrentStyle().ViewOpacity) }
+
 // iconButton is a quiet button with a theme icon, as Kirigami's toolbar
 // buttons.
 func (a *App) iconButton(c *ui.Context, p Palette, st Style, u Units, icon, label string) ui.Element {
@@ -511,13 +538,16 @@ func (a *App) drawer(c *ui.Context, p Palette, st Style, u Units, width float32,
 	if !overlay {
 		bg = bg.Alpha(a.opacity(st.DrawerOpacity))
 	}
-	d := ui.Column(c.Key("kirigo-drawer")).Width(width).Shrink(0).AlignItems(ui.Stretch).Background(bg)
+	d := ui.Column(c.Key("kirigo-drawer")).Shrink(0).AlignItems(ui.Stretch).Background(bg)
+	if !a.sidebarCollapsed(overlay) || !a.Sidebar.KeepButtons {
+		d.Width(width) // else as wide as its header, the window's buttons in it
+	}
 	if !overlay {
 		d.BorderWidth(0, 1, 0, 0).BorderColor(st.separator(p))
 	}
 	collapsed := a.sidebarCollapsed(overlay)
 	d.Children(func() {
-		a.header(c, p, st, u, ui.Transparent, !collapsed, false, func() {
+		a.header(c, p, st, u, ui.Transparent, !collapsed || a.Sidebar.KeepButtons, false, func() {
 			if a.Sidebar.Header != nil {
 				a.Sidebar.Header(c, collapsed)
 			} else if !collapsed {
@@ -535,8 +565,10 @@ func (a *App) drawer(c *ui.Context, p Palette, st Style, u Units, width float32,
 					a.drawerHeading(dc, p, st, u, act, collapsed, i == 0)
 					continue
 				}
+				// Collapsed, the entries keep their height: the icons stay
+				// where they were, beside nothing.
 				h := float32(34)
-				if act.Subtitle != "" && !collapsed {
+				if act.Subtitle != "" {
 					h = 46
 				}
 				row := ui.ButtonBase(dc).Height(h).Radius(st.FrameRadius).Padding(0, u.LargeSpacing).
@@ -599,16 +631,18 @@ func (a *App) drawer(c *ui.Context, p Palette, st Style, u Units, width float32,
 
 // drawerHeading is a section's title among the drawer's entries, with
 // the action's small button at its end when it has an icon and Do; a
-// collapsed drawer shows a line in its place.
+// collapsed drawer shows the title alone, in the middle.
 func (a *App) drawerHeading(c *ui.Context, p Palette, st Style, u Units, act Action, collapsed, first bool) {
 	top := float32(u.LargeSpacing * 1.5)
 	if first {
 		top = u.SmallSpacing
 	}
 	if collapsed {
-		if !first {
-			ui.Box(c).Height(1).Margin(u.MediumSpacing, u.SmallSpacing, u.MediumSpacing, u.SmallSpacing).Background(st.separator(p)).Shrink(0)
-		}
+		// The title alone, in the middle: the sections stay where they
+		// were.
+		ui.Row(c).Height(28).Shrink(0).AlignItems(ui.Center).Justify(ui.Center).Padding(top, u.SmallSpacing, 0, u.SmallSpacing).Children(func() {
+			ui.Text(c, act.Text).FontSize(12).Bold().TextColor(p.Text.Alpha(0.7)).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
+		})
 		return
 	}
 	ui.Row(c).Height(28).Shrink(0).AlignItems(ui.Center).Padding(top, u.SmallSpacing, 0, u.LargeSpacing).Children(func() {

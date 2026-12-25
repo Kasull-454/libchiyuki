@@ -55,7 +55,8 @@ type Style struct {
 	// alpha of a white hairline round the cards, in place of the outline.
 	ButtonVeil, CardVeil, CardEdge float32
 	// Seamless leaves out the lines between headers, pages and drawer:
-	// they part by tone alone.
+	// a page's header has the page's own background, and pages and drawer
+	// part by tone alone.
 	Seamless bool
 	// Lights are glows of color in the window's top corners, under the
 	// pages: they show where those are translucent.
@@ -117,8 +118,8 @@ func (s Style) lights(c *ui.Context) {
 			angle = 225
 		}
 		full := l.Color
-		ui.Box(c.Key([2]string{"kirigo-light-l", "kirigo-light-r"}[i])).Absolute().Top(0).Left(0).Fill().
-			LinearGradient(ui.LinearGradient{Angle: angle, Oklab: true, Stops: []ui.GradientStop{
+		ui.Box(c.Key([2]string{"kirigo-light-l", "kirigo-light-r"}[i])).Absolute().Top(0).Left(0).Fill().PassThrough(). // the pointer goes to the pages
+																LinearGradient(ui.LinearGradient{Angle: angle, Oklab: true, Stops: []ui.GradientStop{
 				{Color: full, At: 0},
 				{Color: full.Alpha(float32(full.A) / 255 * 0.46), At: 0.3},
 				{Color: full.Alpha(0), At: 0.65},

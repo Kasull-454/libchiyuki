@@ -253,6 +253,12 @@ Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove voglio
   dell'icona), `Subtitle` (una seconda riga nel cassetto), `Menu` (il menu della voce col clic destro,
   o il menu del pulsante dell'intestazione se l'azione non ha `Do`), `Heading` (il titolo di una
   sezione del cassetto, con un pulsante se ha icona e `Do`) e `Key` (per le voci che si spostano).
+- `Sidebar`: con `Collapsible` la barra laterale si riduce alle icone (`Toggle`), con il pulsante in
+  fondo o, con `NoToggle`, da un pulsante dell'app; `KeepButtons` tiene da ridotta i pulsanti della
+  finestra del lato sinistro (il menu della finestra di KWin) accanto all'`Header` dell'app. Da
+  ridotta le voci restano alte come da aperta e i titoli delle sezioni restano, centrati.
+- `Page.Background`: lo sfondo della pagina, che la sua intestazione condivide (un terminale e la sua
+  barra, una superficie sola); `App.Opacity` è l'opacità delle pagine nello stile.
 - `App.Frame` gira all'inizio di ogni fotogramma, per aggiornare cassetto e pagine; `App.Overlay`
   disegna sopra tutta la finestra, come i dialoghi dell'app.
 - Colori dallo schema di Plasma (`Palette`, e un `ui.Theme` per i widget di MyGO), icone dal tema,
@@ -338,7 +344,7 @@ go run ./cmd/chiyuki-settings
 ## Usarla in un'app
 
 ```sh
-go get github.com/Kasull-454/libchiyuki@v0.1.0
+go get github.com/Kasull-454/libchiyuki@v0.4.0
 ```
 
 `go mod vendor` la scarica come ogni altro modulo, quindi gli archivi delle dipendenze per COPR la

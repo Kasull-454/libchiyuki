@@ -15,6 +15,14 @@ type Sidebar struct {
 	// collapsed now (the app may set it, or Toggle).
 	Collapsible bool
 	Collapsed   bool
+	// NoToggle leaves out the collapse button: the app collapses the
+	// sidebar itself (Toggle), as from a button of the header.
+	NoToggle bool
+	// KeepButtons keeps the window's buttons of the left side (KWin's
+	// layout, as the window's menu) in the drawer's header while it is
+	// collapsed, before the app's Header: the collapsed sidebar is then as
+	// wide as that header, not CollapsedWidth.
+	KeepButtons bool
 	// CollapsedWidth is the collapsed sidebar's width in grid units: 0
 	// is 3, an icon with its margins.
 	CollapsedWidth float32
@@ -38,7 +46,8 @@ func (a *App) sidebarCollapsed(overlay bool) bool {
 
 // sidebarFooter is the drawer's footer and its collapse button.
 func (a *App) sidebarFooter(c *ui.Context, p Palette, st Style, u Units, collapsed bool) {
-	if a.Sidebar.Footer == nil && !a.Sidebar.Collapsible {
+	toggle := a.Sidebar.Collapsible && !a.Sidebar.NoToggle
+	if a.Sidebar.Footer == nil && !toggle {
 		return
 	}
 	f := ui.Column(c.Key("kirigo-drawer-footer")).Shrink(0).Padding(u.MediumSpacing).Gap(u.SmallSpacing).
@@ -52,7 +61,7 @@ func (a *App) sidebarFooter(c *ui.Context, p Palette, st Style, u Units, collaps
 		if a.Sidebar.Footer != nil {
 			a.Sidebar.Footer(c, collapsed)
 		}
-		if !a.Sidebar.Collapsible {
+		if !toggle {
 			return
 		}
 		icon, label := "sidebar-collapse", "Riduci la barra laterale"

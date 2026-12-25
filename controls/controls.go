@@ -293,6 +293,14 @@ func (b *Bar) layout() kde.Layout {
 			return true
 		})
 	}
+	// A spacer toward the header's content with no button past it, as
+	// "M_N" without the application menu, only widens the gap there.
+	for len(l.Left) > 0 && l.Left[len(l.Left)-1] == kde.Spacer {
+		l.Left = l.Left[:len(l.Left)-1]
+	}
+	for len(l.Right) > 0 && l.Right[0] == kde.Spacer {
+		l.Right = l.Right[1:]
+	}
 	return l
 }
 
