@@ -50,8 +50,9 @@ type PageContext struct {
 	// two columns of its own (a form's labels beside their fields).
 	Width float32
 	Wide  bool
-	// Palette is the app's colors.
+	// Palette is the app's colors, and Style how its widgets are drawn.
 	Palette Palette
+	Style   Style
 }
 
 // PageStack is the pages of the row, the first at the left: Kirigami's
@@ -120,9 +121,21 @@ type App struct {
 	Menu *mygo.Menu
 	// Window is the window, once NewWindow made it (or the app set it).
 	Window *mygo.Window
+	// Style is how the app draws its widgets; nil is the user's choice
+	// (StyleFor).
+	Style *Style
+	// AppID names the app's group in chiyukirc ([App][AppID]); "" is the
+	// app's name (mygo.App.Name).
+	AppID string
 
 	drawerOpen bool
 	bar        controls.Bar
+	// theme is MyGO's theme in the style, made from base for style.
+	theme struct {
+		base  *ui.Theme
+		style string
+		t     *ui.Theme
+	}
 }
 
 // NewWindow makes the app's window, its content the app's view: frameless,
@@ -169,11 +182,35 @@ func (a *App) units() Units {
 // Palette is the app's colors, as the color scheme has them now.
 func (a *App) Palette() Palette { return plasma.Current() }
 
+// CurrentStyle is how the app draws its widgets now: Style, or the
+// user's choice.
+func (a *App) CurrentStyle() Style {
+	if a.Style != nil {
+		return *a.Style
+	}
+	id := a.AppID
+	if id == "" {
+		id = mygo.App.Name()
+	}
+	return StyleFor(kde.Current(), id)
+}
+
+// styledTheme is the color scheme's MyGO theme in style st, made again
+// only when either changes.
+func (a *App) styledTheme(st Style) *ui.Theme {
+	base := plasma.CurrentTheme()
+	if a.theme.t == nil || a.theme.base != base || a.theme.style != st.Name {
+		a.theme.base, a.theme.style, a.theme.t = base, st.Name, st.Theme(base)
+	}
+	return a.theme.t
+}
+
 // View is the app's view: give it to a window as ui.View(app.View) where
 // NewWindow does not make the window.
 func (a *App) View(c *ui.Context) {
 	p := a.Palette()
-	c.SetTheme(plasma.CurrentTheme())
+	st := a.CurrentStyle()
+	c.SetTheme(a.styledTheme(st))
 	u := a.units()
 	c.Root().Background(ui.Transparent)
 
@@ -186,6 +223,7 @@ func (a *App) View(c *ui.Context) {
 	a.bar.HeaderH = u.HeaderHeight
 	a.bar.AppMenu = a.Menu
 	a.bar.KDEMenu = nil // the bar's own
+	a.bar.AppID = a.AppID
 
 	w, _ := c.Size()
 	colW := a.ColumnWidth
@@ -208,7 +246,7 @@ func (a *App) View(c *ui.Context) {
 	frame.Children(func() {
 		left := true // the window's left buttons go in the first header
 		if wide && hasDrawer {
-			a.drawer(c, p, u, drawerW, false)
+			a.drawer(c, p, st, u, drawerW, false)
 			left = false
 		}
 		pages := a.Pages.pages
@@ -228,20 +266,20 @@ func (a *App) View(c *ui.Context) {
 				width = 0 // the last takes the rest
 			}
 			back := !wide && i > 0
-			a.column(c, p, u, pages[i], i, width, left && i == first, last, back, hasDrawer && !wide && i == first && i == 0, wide)
+			a.column(c, p, st, u, pages[i], i, width, left && i == first, last, back, hasDrawer && !wide && i == first && i == 0, wide)
 		}
 		if len(pages) == 0 {
 			ui.Column(c).Grow(1)
 		}
 	})
 	if !wide && hasDrawer && a.drawerOpen {
-		a.overlayDrawer(c, p, u, min(drawerW, w*0.85))
+		a.overlayDrawer(c, p, st, u, min(drawerW, w*0.85))
 	}
 }
 
 // header is a page's or the drawer's header: draggable, with the window's
 // buttons on its sides where they go.
-func (a *App) header(c *ui.Context, p Palette, u Units, bg ui.Color, left, right bool, fill func()) {
+func (a *App) header(c *ui.Context, p Palette, st Style, u Units, bg ui.Color, left, right bool, fill func()) {
 	padL, padR := float32(u.LargeSpacing), float32(u.LargeSpacing)
 	if left {
 		padL = a.bar.LeftPad(padL)
@@ -264,7 +302,7 @@ func (a *App) header(c *ui.Context, p Palette, u Units, bg ui.Color, left, right
 }
 
 // column is a page of the row.
-func (a *App) column(c *ui.Context, p Palette, u Units, pg *Page, i int, width float32, left, right, back, menu, wide bool) {
+func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i int, width float32, left, right, back, menu, wide bool) {
 	col := ui.Column(c.Key("kirigo-page-" + pg.key())).AlignItems(ui.Stretch).Shrink(0).
 		Background(p.View).
 		Transition(ui.ElementTransition{
@@ -278,13 +316,13 @@ func (a *App) column(c *ui.Context, p Palette, u Units, pg *Page, i int, width f
 		col.Grow(1).MinWidth(0)
 	}
 	col.Children(func() {
-		a.header(c, p, u, p.Header, left, right, func() {
+		a.header(c, p, st, u, p.Header, left, right, func() {
 			if back {
-				if a.iconButton(c, p, u, "go-previous", "Indietro").Clicked() {
+				if a.iconButton(c, p, st, u, "go-previous", "Indietro").Clicked() {
 					a.Pages.PopTo(i - 1)
 				}
 			} else if menu {
-				if a.iconButton(c, p, u, "application-menu", "Menu").Clicked() {
+				if a.iconButton(c, p, st, u, "application-menu", "Menu").Clicked() {
 					a.drawerOpen = !a.drawerOpen
 				}
 			}
@@ -293,7 +331,7 @@ func (a *App) column(c *ui.Context, p Palette, u Units, pg *Page, i int, width f
 			for _, act := range pg.Actions {
 				var e ui.Element
 				if Icon(act.Icon, u.IconSmall) != nil {
-					e = a.iconButton(c, p, u, act.Icon, act.Text)
+					e = a.iconButton(c, p, st, u, act.Icon, act.Text)
 				} else {
 					e = ui.Button(c, act.Text)
 				}
@@ -302,7 +340,7 @@ func (a *App) column(c *ui.Context, p Palette, u Units, pg *Page, i int, width f
 				}
 			}
 			if right && a.Menu != nil && !a.bar.Shows(kde.AppMenu) {
-				if e := a.iconButton(c, p, u, "application-menu", "Menu dell'applicazione"); e.Clicked() && a.Window != nil {
+				if e := a.iconButton(c, p, st, u, "application-menu", "Menu dell'applicazione"); e.Clicked() && a.Window != nil {
 					r := e.Bounds()
 					go controls.OpenAppMenu(a.Window, a.Menu, a.bar.KDEMenu, r.X, r.Y+r.H)
 				}
@@ -312,7 +350,7 @@ func (a *App) column(c *ui.Context, p Palette, u Units, pg *Page, i int, width f
 		if cw == 0 {
 			cw, _ = c.Size()
 		}
-		pc := &PageContext{App: a, Width: cw, Wide: wide && cw >= 26*u.GridUnit, Palette: p}
+		pc := &PageContext{App: a, Width: cw, Wide: wide && cw >= 26*u.GridUnit, Palette: p, Style: st}
 		ui.Scroll(c).Grow(1).Padding(u.LargeSpacing * 2).Gap(u.LargeSpacing * 1.5).Children(func() {
 			if pg.Content != nil {
 				pg.Content(c, pc)
@@ -323,13 +361,13 @@ func (a *App) column(c *ui.Context, p Palette, u Units, pg *Page, i int, width f
 
 // iconButton is a quiet button with a theme icon, as Kirigami's toolbar
 // buttons.
-func (a *App) iconButton(c *ui.Context, p Palette, u Units, icon, label string) ui.Element {
-	e := ui.ButtonBase(c).Size(30, 30).Radius(6).Center().TextColor(p.HeaderText).
+func (a *App) iconButton(c *ui.Context, p Palette, st Style, u Units, icon, label string) ui.Element {
+	e := ui.ButtonBase(c).Size(30, 30).Radius(st.ButtonRadius).Center().TextColor(p.HeaderText).
 		Label(label).Tooltip(label).Cursor(ui.CursorPointer)
 	if e.Pressed() {
-		e.Background(p.Text.Alpha(0.14))
+		st.Pressed.paint(e, p.Hover)
 	} else if e.Hovered() {
-		e.Background(p.Text.Alpha(0.08))
+		st.Hovered.paint(e, p.Hover)
 	}
 	e.Children(func() {
 		if svg := Icon(icon, u.IconSmall); svg != nil {
@@ -342,7 +380,7 @@ func (a *App) iconButton(c *ui.Context, p Palette, u Units, icon, label string) 
 }
 
 // drawer is the global drawer as a sidebar, or inside the overlay.
-func (a *App) drawer(c *ui.Context, p Palette, u Units, width float32, overlay bool) {
+func (a *App) drawer(c *ui.Context, p Palette, st Style, u Units, width float32, overlay bool) {
 	bg := p.Window
 	if overlay {
 		bg = p.Window
@@ -352,21 +390,21 @@ func (a *App) drawer(c *ui.Context, p Palette, u Units, width float32, overlay b
 		d.BorderWidth(0, 1, 0, 0).BorderColor(p.Separator)
 	}
 	d.Children(func() {
-		a.header(c, p, u, ui.Transparent, true, false, func() {
+		a.header(c, p, st, u, ui.Transparent, true, false, func() {
 			ui.Text(c, a.Title).FontSize(15).Bold().TextColor(p.HeaderText).Grow(1).Ellipsis("…").Padding(0, 0, 0, u.SmallSpacing)
 		})
 		ui.Scroll(c).Grow(1).Padding(u.MediumSpacing).Gap(2).Children(func() {
 			for i, act := range a.Drawer {
-				row := ui.ButtonBase(c.Key(i)).Height(34).Radius(u.CornerRadius-2).Padding(0, u.LargeSpacing).
+				row := ui.ButtonBase(c.Key(i)).Height(34).Radius(st.FrameRadius).Padding(0, u.LargeSpacing).
 					Label(act.Text).Cursor(ui.CursorPointer)
 				fg := p.Text
 				switch {
 				case act.Checked:
-					row.Background(p.Accent.Alpha(0.28))
+					st.Selected.paint(row, p.Accent)
 				case row.Pressed():
-					row.Background(p.Text.Alpha(0.12))
+					st.Pressed.paint(row, p.Hover)
 				case row.Hovered():
-					row.Background(p.Text.Alpha(0.07))
+					st.Hovered.paint(row, p.Hover)
 				}
 				row.Transition(ui.ElementTransition{Colors: true, Duration: 120 * time.Millisecond})
 				row.Children(func() {
@@ -390,7 +428,7 @@ func (a *App) drawer(c *ui.Context, p Palette, u Units, width float32, overlay b
 
 // overlayDrawer is the drawer over a narrow window, with a scrim that
 // closes it.
-func (a *App) overlayDrawer(c *ui.Context, p Palette, u Units, width float32) {
+func (a *App) overlayDrawer(c *ui.Context, p Palette, st Style, u Units, width float32) {
 	ui.Box(c.Key("kirigo-scrim")).Absolute().Top(0).Left(0).Fill().Background(ui.RGBA(0, 0, 0, 0.35)).
 		Transition(ui.ElementTransition{Enter: &ui.Motion{}, Exit: &ui.Motion{}}).
 		OnClick(func() { a.drawerOpen = false })
@@ -398,7 +436,7 @@ func (a *App) overlayDrawer(c *ui.Context, p Palette, u Units, width float32) {
 		Shadow(0, 0, 24, 0, ui.RGBA(0, 0, 0, 0.35)).
 		Transition(ui.ElementTransition{Enter: &ui.Motion{X: -width, Opacity: 1}, Exit: &ui.Motion{X: -width, Opacity: 1},
 			Animation: &snappy}).
-		Children(func() { a.drawer(c, p, u, width, true) })
+		Children(func() { a.drawer(c, p, st, u, width, true) })
 }
 
 var snappy = ui.Snappy

@@ -27,14 +27,13 @@ type Units struct {
 	IconSmall, IconMedium float32
 	// HeaderHeight is the height of the pages' and the drawer's headers.
 	HeaderHeight float32
-	// CornerRadius rounds cards and highlights.
-	CornerRadius float32
 }
 
-// DefaultUnits are Kirigami's, with Chiyuki's 44-pixel headers.
+// DefaultUnits are Kirigami's, with Chiyuki's 44-pixel headers. The
+// corners are the style's (Style).
 var DefaultUnits = Units{
 	GridUnit: 18, SmallSpacing: 4, MediumSpacing: 6, LargeSpacing: 8,
-	IconSmall: 16, IconMedium: 22, HeaderHeight: 44, CornerRadius: 8,
+	IconSmall: 16, IconMedium: 22, HeaderHeight: 44,
 }
 
 // Palette is the color scheme in MyGO colors (package plasma's).

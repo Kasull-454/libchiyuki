@@ -7,8 +7,8 @@ import "github.com/egoist/mygo/ui"
 func Card(c *ui.Context, pc *PageContext, fill func()) ui.Element {
 	u := pc.App.units()
 	p := pc.Palette
-	e := ui.Column(c).Padding(u.LargeSpacing*1.5).Gap(u.MediumSpacing).Radius(u.CornerRadius).
-		Background(p.Window.Mix(p.View, 0.5)).Border(1, p.Separator)
+	e := ui.Column(c).Padding(u.LargeSpacing * 1.5).Gap(u.MediumSpacing)
+	pc.Style.card(e, p)
 	e.Children(fill)
 	return e
 }
@@ -46,8 +46,9 @@ func InlineMessage(c *ui.Context, pc *PageContext, kind MessageType, text string
 	case Error:
 		color, icon = p.Negative, "dialog-error"
 	}
-	e := ui.Row(c).Gap(u.LargeSpacing).Padding(u.LargeSpacing, u.LargeSpacing*1.5).Radius(u.CornerRadius).
-		Background(color.Alpha(0.16)).Border(1, color.Alpha(0.55)).AlignItems(ui.Center)
+	e := ui.Row(c).Gap(u.LargeSpacing).Padding(u.LargeSpacing, u.LargeSpacing*1.5).Radius(pc.Style.FrameRadius).
+		AlignItems(ui.Center)
+	pc.Style.Message.paint(e, color)
 	e.Children(func() {
 		if svg := Icon(icon, u.IconMedium); svg != nil {
 			ui.Icon(c, svg).Size(u.IconMedium, u.IconMedium).TextColor(color)

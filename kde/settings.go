@@ -37,6 +37,9 @@ type Settings struct {
 	// icons like the button text" option, so the app's buttons match the
 	// decoration's; elsewhere true.
 	RecolorThemeIcons bool
+	// WidgetStyle is Plasma's application style (kdeglobals' widgetStyle,
+	// as "Breeze" or "Darkly"); "" outside Plasma.
+	WidgetStyle string
 
 	// prefs are the user's choices from chiyukirc (Settings.Prefs).
 	prefs chiyukiPrefs
@@ -70,6 +73,9 @@ func Read() Settings {
 	s.RecolorThemeIcons = readRecolorThemeIcons(kwin)
 	g := ReadConfig("kdeglobals")
 	s.ColorScheme, _ = g.Get("General", "ColorScheme")
+	if v, ok := g.Get("KDE", "widgetStyle"); ok {
+		s.WidgetStyle = strings.TrimSpace(v)
+	}
 	s.Scheme = readScheme(g)
 	if v, ok := g.Get("General", "AccentColor"); ok {
 		s.Accent, s.HasAccent = parseRGB(v)
@@ -167,7 +173,7 @@ func Refresh() {
 func (s Settings) Equal(o Settings) bool {
 	return s.Plasma == o.Plasma && s.Layout.String() == o.Layout.String() &&
 		s.Accent == o.Accent && s.HasAccent == o.HasAccent && s.ColorScheme == o.ColorScheme &&
-		s.IconTheme == o.IconTheme && s.Scheme == o.Scheme && s.RecolorThemeIcons == o.RecolorThemeIcons &&
+		s.IconTheme == o.IconTheme && s.WidgetStyle == o.WidgetStyle && s.Scheme == o.Scheme && s.RecolorThemeIcons == o.RecolorThemeIcons &&
 		reflect.DeepEqual(s.prefs, o.prefs)
 }
 

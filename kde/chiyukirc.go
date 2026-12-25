@@ -9,6 +9,7 @@ import (
 // or for one. An empty field is no choice: the app's own, then KDE's.
 //
 //	[General]
+//	Style=breeze
 //	Scale=l
 //	Icons=chiyuki
 //	ThemeColors=recolor
@@ -21,6 +22,9 @@ import (
 //
 // A key in an app's group overrides the same key in [General].
 type Prefs struct {
+	// Style is how kiriGO apps draw their widgets, by its key ("breeze").
+	// The key is not checked here: kiriGO knows its styles.
+	Style string
 	// Scale is the buttons' size, by its key ("s", "m", "l", "xl").
 	Scale string
 	// Icons is where the icons come from: "theme" or "chiyuki".
@@ -39,9 +43,9 @@ type Prefs struct {
 
 // prefsLayer is one group of chiyukirc: nil is a key it does not set.
 type prefsLayer struct {
-	scale, icons, themeColors *string
-	left, right, hidden       *[]Button
-	globalMenu                *bool
+	style, scale, icons, themeColors *string
+	left, right, hidden              *[]Button
+	globalMenu                       *bool
 }
 
 // chiyukiPrefs are chiyukirc's groups: [General] and one per app.
@@ -88,6 +92,7 @@ func readLayer(c *Config, g string) prefsLayer {
 		b := ParseButtons(strings.TrimSpace(v))
 		return &b
 	}
+	l.style = word("Style")
 	l.scale = word("Scale")
 	l.icons = word("Icons", "theme", "chiyuki")
 	l.themeColors = word("ThemeColors", "decoration", "recolor", "own")
@@ -108,6 +113,9 @@ func readLayer(c *Config, g string) prefsLayer {
 
 // over is l with the keys o sets taken from o.
 func (l prefsLayer) over(o prefsLayer) prefsLayer {
+	if o.style != nil {
+		l.style = o.style
+	}
 	if o.scale != nil {
 		l.scale = o.scale
 	}
@@ -140,6 +148,9 @@ func (s Settings) Prefs(app string) Prefs {
 		l = l.over(a)
 	}
 	var p Prefs
+	if l.style != nil {
+		p.Style = *l.style
+	}
 	if l.scale != nil {
 		p.Scale = *l.scale
 	}

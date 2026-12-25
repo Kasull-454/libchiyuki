@@ -113,6 +113,8 @@ a tutte le app libchiyuki, o a una sola:
 
 ```ini
 [General]
+# lo stile delle app kiriGO: breeze (per ora l'unico); se manca, quello di Plasma, se no breeze
+Style=breeze
 # s, m, l, xl
 Scale=l
 # theme, chiyuki
@@ -229,6 +231,10 @@ Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove voglio
   di 20 unità, da stretta solo l'ultima, con il pulsante indietro.
 - `Page`: titolo, azioni nell'intestazione (icone dal tema) e contenuto che scorre.
 - Colori dallo schema di Plasma (`Palette`, e un `ui.Theme` per i widget di MyGO), icone dal tema,
+  forme da uno stile (`Style`): per ora `Breeze`, quello di Plasma 6, con angoli di 5 px, contorni
+  sottili e l'accento traslucido con il suo bordo per la riga scelta e sotto il puntatore. Lo stile
+  è `App.Style` se l'app lo dà, se no `Style=` di `chiyukirc`, se no quello che Plasma usa per le
+  applicazioni (`widgetStyle` di `kdeglobals`), quando kiriGO lo ha, se no Breeze;
   pulsanti della finestra di `controls` nelle intestazioni ai due lati.
 - `App.Menu`: il menu dell'app, nel menu globale di Plasma (`appmenu`), nel pulsante del menu
   dell'applicazione dell'intestazione (`N` nella disposizione di KWin, che apre il menu standard di

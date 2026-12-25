@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/Kasull-454/libchiyuki/kde"
 )
 
 func testApp() *App {
@@ -79,5 +81,33 @@ func TestSnapshots(t *testing.T) {
 		}
 		png.Encode(f, tt.Image())
 		f.Close()
+	}
+}
+
+func TestStyleFor(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", home)
+	t.Setenv("XDG_CONFIG_DIRS", t.TempDir())
+	t.Setenv("XDG_CURRENT_DESKTOP", "KDE")
+	write := func(name, text string) {
+		if err := os.WriteFile(filepath.Join(home, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("kdeglobals", "[KDE]\nwidgetStyle=Breeze\n")
+	if st := StyleFor(kde.Read(), "app"); st.Name != "breeze" {
+		t.Errorf("Plasma's Breeze: %q", st.Name)
+	}
+	write("kdeglobals", "[KDE]\nwidgetStyle=Oxygen\n")
+	write("chiyukirc", "[General]\nStyle=nonesuch\n")
+	if st := StyleFor(kde.Read(), "app"); st.Name != "breeze" {
+		t.Errorf("unknown styles: %q, want Breeze", st.Name)
+	}
+	a := &App{Style: &Style{Name: "own", ButtonRadius: 2}}
+	if st := a.CurrentStyle(); st.Name != "own" {
+		t.Errorf("app's own style: %q", st.Name)
+	}
+	if th := a.styledTheme(a.CurrentStyle()); th.Radius != 2 || th != a.styledTheme(a.CurrentStyle()) {
+		t.Errorf("styled theme: radius %v, or made again", th.Radius)
 	}
 }

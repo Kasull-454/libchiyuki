@@ -73,9 +73,9 @@ func TestFilter(t *testing.T) {
 
 func TestAccent(t *testing.T) {
 	home, _ := setup(t)
-	writeConfig(t, home, "kdeglobals", "[General]\nColorScheme=BreezeDark\n[Colors:Selection]\nBackgroundNormal=61,174,233\n")
+	writeConfig(t, home, "kdeglobals", "[General]\nColorScheme=BreezeDark\n[KDE]\nwidgetStyle=Darkly\n[Colors:Selection]\nBackgroundNormal=61,174,233\n")
 	s := Read()
-	if !s.HasAccent || s.Accent != (RGB{61, 174, 233}) || s.ColorScheme != "BreezeDark" {
+	if !s.HasAccent || s.Accent != (RGB{61, 174, 233}) || s.ColorScheme != "BreezeDark" || s.WidgetStyle != "Darkly" {
 		t.Errorf("from scheme: %+v", s)
 	}
 	writeConfig(t, home, "kdeglobals", "[General]\nAccentColor=#EBB5ED\n[Colors:Selection]\nBackgroundNormal=61,174,233\n")
@@ -143,12 +143,12 @@ func TestPrefs(t *testing.T) {
 		t.Errorf("no chiyukirc: %+v", p)
 	}
 	writeConfig(t, sys, "chiyukirc", "[General]\nScale=xl\n")
-	writeConfig(t, home, "chiyukirc", "[General]\nScale=L\nIcons=chiyuki\nThemeColors=bogus\n"+
+	writeConfig(t, home, "chiyukirc", "[General]\nStyle=Breeze\nScale=L\nIcons=chiyuki\nThemeColors=bogus\n"+
 		"ButtonsOnRight=IAX\nHiddenButtons=FS\nGlobalMenu=false\n\n"+
-		"[App][org.example.kirigo]\nHiddenButtons=\nGlobalMenu=true\nIcons=theme\n")
+		"[App][org.example.kirigo]\nStyle=darkly\nHiddenButtons=\nGlobalMenu=true\nIcons=theme\n")
 	s := Read()
 	p := s.Prefs("other")
-	if p.Scale != "l" || p.Icons != "chiyuki" || p.ThemeColors != "" || !p.NoGlobalMenu {
+	if p.Style != "breeze" || p.Scale != "l" || p.Icons != "chiyuki" || p.ThemeColors != "" || !p.NoGlobalMenu {
 		t.Errorf("general: %+v", p)
 	}
 	if p.Layout == nil || p.Layout.String() != "M|IAX" {
@@ -161,7 +161,7 @@ func TestPrefs(t *testing.T) {
 		t.Errorf("apps %v", ids)
 	}
 	a := s.Prefs("org.example.kirigo")
-	if a.Hides(KeepAbove) || a.Hidden == nil || a.NoGlobalMenu || a.Icons != "theme" || a.Scale != "l" {
+	if a.Hides(KeepAbove) || a.Hidden == nil || a.NoGlobalMenu || a.Icons != "theme" || a.Scale != "l" || a.Style != "darkly" {
 		t.Errorf("app over general: %+v", a)
 	}
 	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")

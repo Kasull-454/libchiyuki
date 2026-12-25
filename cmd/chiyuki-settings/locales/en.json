@@ -6,6 +6,7 @@
   "appsExplain": "These choices apply to every app made with libchiyuki: they are kept in ~/.config/chiyukirc.",
   "allApps": "All apps",
   "oneApp": "App: {id}",
+  "widgetStyle": "kiriGO style",
   "scale": "Button size",
   "icons": "Icons",
   "themeColors": "Icon colors",

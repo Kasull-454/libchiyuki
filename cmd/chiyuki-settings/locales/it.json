@@ -5,6 +5,7 @@
   "appsExplain": "Queste scelte valgono per tutte le app fatte con libchiyuki: stanno in ~/.config/chiyukirc.",
   "allApps": "Tutte le app",
   "oneApp": "App: {id}",
+  "widgetStyle": "Stile di kiriGO",
   "scale": "Grandezza dei pulsanti",
   "icons": "Icone",
   "themeColors": "Colori delle icone",

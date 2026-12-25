@@ -71,6 +71,7 @@ func prefsRows(c *ui.Context, pc *kirigo.PageContext, f *kirigo.Form, title stri
 		return v
 	}
 	f.Section(title)
+	f.Row(tr("widgetStyle"), func() { value(orUnset(p.Style)) })
 	f.Row(tr("scale"), func() { value(orUnset(strings.ToUpper(p.Scale))) })
 	f.Row(tr("icons"), func() { value(orUnset(p.Icons)) })
 	f.Row(tr("themeColors"), func() { value(orUnset(p.ThemeColors)) })
