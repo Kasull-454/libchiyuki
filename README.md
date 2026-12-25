@@ -72,7 +72,7 @@ di KDE:
 
 | Lettera KWin | Pulsante | Note |
 |---|---|---|
-| `M` | Menu della finestra | azione di KWin |
+| `M` | Menu della finestra | non disegnato di base: lo apre il clic destro sulla barra del titolo (`Bar.TitleBar`), come in KDE; `Bar.WindowMenuButton` lo rimette |
 | `I` `A` `X` | Riduci, ingrandisci, chiudi | |
 | `F` | Tieni sopra | via KWin su Wayland, via GTK su X11 |
 | `B` | Tieni sotto | solo Plasma |

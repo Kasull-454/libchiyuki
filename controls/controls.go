@@ -115,6 +115,10 @@ type Bar struct {
 	// AppID names the app's group in chiyukiappsrc ([App][AppID]); "" is the
 	// app's name (mygo.App.Name).
 	AppID string
+	// WindowMenuButton draws the window menu button ("M" in KWin's
+	// layout). By default it is left out: a right click on the title bar
+	// (TitleBar) opens KWin's window menu, as on KDE's title bars.
+	WindowMenuButton bool
 }
 
 // prefs are the user's choices in chiyukiappsrc for this app. A field the app
@@ -245,6 +249,9 @@ func (b *Bar) layout() kde.Layout {
 		l = *p.Layout
 	}
 	l = l.Filter(func(x kde.Button) bool {
+		if x == kde.Menu && !b.WindowMenuButton {
+			return false // a right click on the title bar opens it
+		}
 		return !p.Hides(x) && (Supported(x) || x == kde.AppMenu && b.AppMenu != nil)
 	})
 	if b.Window != nil {

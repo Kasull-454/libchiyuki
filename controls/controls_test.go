@@ -256,3 +256,16 @@ func TestPrefs(t *testing.T) {
 		t.Errorf("app group shows F again: %s", got)
 	}
 }
+
+func TestWindowMenuButtonOptIn(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	l := kde.Layout{Left: kde.ParseButtons("M"), Right: kde.ParseButtons("IAX")}
+	b := &Bar{Window: &fakeWindow{}, HeaderH: 44, Layout: &l}
+	if b.Shows(kde.Menu) {
+		t.Error("window menu button drawn by default")
+	}
+	b.WindowMenuButton = true
+	if !b.Shows(kde.Menu) {
+		t.Error("window menu button missing with WindowMenuButton")
+	}
+}
