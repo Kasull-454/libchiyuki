@@ -171,6 +171,21 @@ compositor sappia che si decora da sé. `Class` dà alle finestre dell'app il lo
 così i dialoghi di sistema restano com'erano. `frame.Options` dà solo le opzioni, per chi crea la
 finestra da sé; `frame.OwnControls` dice se l'app disegna i pulsanti.
 
+### `glass`
+
+Una finestra traslucida su KDE Plasma: trasparente, arrotondata dalla vista, e sfocata dietro da KWin
+come i pannelli di Plasma (protocollo `org_kde_kwin_blur` su Wayland, `_KDE_NET_WM_BLUR_BEHIND_REGION`
+su X11). La forza della sfocatura è quella dell'effetto di KWin, uguale per tutte le finestre.
+
+```go
+w := glass.NewWindow(frame.Options(o, style), glass.Options{Radius: 14})
+w.SetBlurBehind(true) // o false: trasparente, senza sfocatura
+// nella vista: w.Radius() (0 se ingrandita), w.Blurred() (KWin sfoca davvero?)
+```
+
+Dove KWin non sfoca (effetto spento, altro compositor) la finestra resta trasparente: `Blurred` lo
+dice, e la vista disegna gli sfondi abbastanza opachi da leggerci sopra.
+
 ### `look`
 
 L'aspetto delle app Chiyuki: la palette "dusk" di SiC-tty con il suo sfondo sfumato, con l'accento di
