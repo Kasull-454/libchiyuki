@@ -1,6 +1,7 @@
 package kirigo
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -24,6 +25,24 @@ type Action struct {
 	Checked bool
 	// Do runs when the action is triggered.
 	Do func()
+
+	// SVG is drawn in place of Icon, in its own colors (currentColor the
+	// text's), as a system's logo.
+	SVG *ui.SVG
+	// Subtitle is a second line under the drawer entry's text, as a
+	// folder or a status.
+	Subtitle string
+	// Menu builds the action's menu, drawn in the window: the drawer
+	// entry's context menu, and the header button's own menu where the
+	// action has no Do (else its context menu).
+	Menu func(m *ui.Menu)
+	// Heading makes the drawer entry a section's title, which is not
+	// chosen: with Icon and Do it has a small button at its end, as "add",
+	// labeled Subtitle; with Menu, a button opening it.
+	Heading bool
+	// Key tells drawer entries apart across frames where they move, as
+	// tabs reordered; "" is the entry's place.
+	Key string
 }
 
 // Page is a page of the row: a header with its title and actions, over its
@@ -35,6 +54,10 @@ type Page struct {
 	Content func(c *ui.Context, p *PageContext)
 	// Key tells pages apart where titles repeat; "" is the title.
 	Key string
+	// Bare gives Content the whole column under the header, without the
+	// scroll and the margins: for a view that fills the page, as a
+	// terminal or a map.
+	Bare bool
 }
 
 func (p *Page) key() string {
@@ -138,6 +161,11 @@ type App struct {
 	// last page's title.
 	HeaderCenter      func(c *ui.Context)
 	HeaderCenterWidth float32
+	// Frame runs at the start of every frame, before the drawer and the
+	// pages are built: the app sets them for what it shows now there (the
+	// drawer's entries, a page's title). Overlay builds what goes over the
+	// whole window at its end, as the app's dialogs.
+	Frame, Overlay func(c *ui.Context)
 
 	drawerOpen bool
 	bar        controls.Bar
@@ -155,7 +183,8 @@ type App struct {
 	seeThrough bool
 }
 
-// NewWindow makes the app's window, its content the app's view: frameless,
+// NewWindow makes the app's window, its content the app's view (or
+// o.Content, a view that builds a.View in it): frameless,
 // as the app draws its headers and the window's buttons, with GTK's menu
 // bar hidden (its shortcuts still work). Where the style is translucent
 // (Style.Translucent) the window is too, blurred behind by KWin (package
@@ -170,7 +199,9 @@ func (a *App) NewWindow(o mygo.WindowOptions) *mygo.Window {
 	if o.MinHeight == 0 {
 		o.MinHeight = 320
 	}
-	o.Content = ui.View(a.View)
+	if o.Content == nil {
+		o.Content = ui.View(a.View) // an app's own view calls a.View in it
+	}
 	o.Frameless = true
 	o.AutoHideMenuBar = true
 	if st := a.CurrentStyle(); st.Translucent() {
@@ -252,6 +283,12 @@ func (a *App) View(c *ui.Context) {
 	c.SetTheme(a.styledTheme(st))
 	u := a.units()
 	c.Root().Background(ui.Transparent)
+	if a.Frame != nil {
+		a.Frame(c)
+	}
+	if a.Overlay != nil {
+		defer a.Overlay(c)
+	}
 
 	var win controls.Window
 	if a.Window != nil {
@@ -386,14 +423,21 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 				ui.Text(c, pg.Title).FontSize(15).Bold().TextColor(p.HeaderText).Grow(1).Shrink(1).Ellipsis("…").
 					Padding(0, 0, 0, u.SmallSpacing)
 			}
-			for _, act := range pg.Actions {
+			for k, act := range pg.Actions {
+				ac := c.Key("kirigo-action-" + pg.key() + "-" + itoa(k))
 				var e ui.Element
-				if Icon(act.Icon, u.IconSmall) != nil {
-					e = a.iconButton(c, p, st, u, act.Icon, act.Text)
+				if act.SVG != nil || Icon(act.Icon, u.IconSmall) != nil {
+					e = a.actionButton(ac, p, st, u, act)
 				} else {
-					e = ui.Button(c, act.Text)
+					e = ui.Button(ac, act.Text)
 				}
-				if e.Clicked() && act.Do != nil {
+				switch {
+				case act.Menu != nil && act.Do == nil:
+					e.PopoverMenuButton(act.Menu)
+				case act.Menu != nil:
+					e.PopoverMenu(act.Menu)
+				}
+				if act.Do != nil && e.Clicked() {
 					act.Do()
 				}
 			}
@@ -409,12 +453,36 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 			cw, _ = c.Size()
 		}
 		pc := &PageContext{App: a, Width: cw, Wide: wide && cw >= 26*u.GridUnit, Palette: p, Style: st}
+		if pg.Bare {
+			ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+				if pg.Content != nil {
+					pg.Content(c, pc)
+				}
+			})
+			return
+		}
 		ui.Scroll(c).Grow(1).Padding(u.LargeSpacing * 2).Gap(u.LargeSpacing * 1.5).Children(func() {
 			if pg.Content != nil {
 				pg.Content(c, pc)
 			}
 		})
 	})
+}
+
+// actionButton is iconButton for an action: its SVG, else its icon.
+func (a *App) actionButton(c *ui.Context, p Palette, st Style, u Units, act Action) ui.Element {
+	if act.SVG == nil {
+		return a.iconButton(c, p, st, u, act.Icon, act.Text)
+	}
+	e := ui.ButtonBase(c).Size(30, 30).Radius(st.ButtonRadius).Center().TextColor(p.HeaderText).
+		Label(act.Text).Tooltip(act.Text).Cursor(ui.CursorPointer)
+	if e.Pressed() {
+		st.Pressed.paint(e, st.hover(p))
+	} else if e.Hovered() {
+		st.Hovered.paint(e, st.hover(p))
+	}
+	e.Children(func() { ui.Image(c, act.SVG).Size(u.IconSmall, u.IconSmall).TextColor(p.HeaderText) })
+	return e
 }
 
 // iconButton is a quiet button with a theme icon, as Kirigami's toolbar
@@ -458,14 +526,30 @@ func (a *App) drawer(c *ui.Context, p Palette, st Style, u Units, width float32,
 		})
 		ui.Scroll(c).Grow(1).Padding(u.MediumSpacing).Gap(2).Children(func() {
 			for i, act := range a.Drawer {
-				row := ui.ButtonBase(c.Key(i)).Height(34).Radius(st.FrameRadius).Padding(0, u.LargeSpacing).
+				key := act.Key
+				if key == "" {
+					key = itoa(i)
+				}
+				dc := c.Key("kirigo-entry-" + key)
+				if act.Heading {
+					a.drawerHeading(dc, p, st, u, act, collapsed, i == 0)
+					continue
+				}
+				h := float32(34)
+				if act.Subtitle != "" && !collapsed {
+					h = 46
+				}
+				row := ui.ButtonBase(dc).Height(h).Radius(st.FrameRadius).Padding(0, u.LargeSpacing).
 					Label(act.Text).Cursor(ui.CursorPointer)
 				if collapsed {
 					row.Padding(0).Center().Tooltip(act.Text)
 				}
-				fg := p.Text
+				// The muted lines in the text's color, fainter: the scheme's
+				// inactive text can be all but lost on a translucent drawer.
+				fg, muted := p.Text, p.Text.Alpha(0.7)
 				if act.Checked {
 					fg = st.selectedText(p)
+					muted = fg.Alpha(0.75)
 				}
 				switch {
 				case act.Checked:
@@ -477,19 +561,30 @@ func (a *App) drawer(c *ui.Context, p Palette, st Style, u Units, width float32,
 				}
 				row.Transition(ui.ElementTransition{Colors: true, Duration: 120 * time.Millisecond})
 				row.Children(func() {
-					inner := ui.Row(c).Gap(u.LargeSpacing).AlignItems(ui.Center).Grow(1)
+					inner := ui.Row(c).Gap(u.LargeSpacing).AlignItems(ui.Center).Grow(1).MinWidth(0)
 					if collapsed {
 						inner.Justify(ui.Center) // the icon alone
 					}
 					inner.Children(func() {
-						if svg := Icon(act.Icon, u.IconSmall); svg != nil {
-							ui.Icon(c, svg).Size(u.IconSmall, u.IconSmall).TextColor(fg)
+						if act.SVG != nil {
+							ui.Image(c, act.SVG).Size(u.IconSmall, u.IconSmall).TextColor(fg).Shrink(0)
+						} else if svg := Icon(act.Icon, u.IconSmall); svg != nil {
+							ui.Icon(c, svg).Size(u.IconSmall, u.IconSmall).TextColor(fg).Shrink(0)
 						}
-						if !collapsed {
-							ui.Text(c, act.Text).TextColor(fg).Grow(1).Ellipsis("…")
+						if collapsed {
+							return
 						}
+						ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
+							ui.Text(c, act.Text).TextColor(fg).SingleLine().Ellipsis("…")
+							if act.Subtitle != "" {
+								ui.Text(c, act.Subtitle).FontSize(11.5).TextColor(muted).SingleLine().Ellipsis("…")
+							}
+						})
 					})
 				})
+				if act.Menu != nil {
+					row.PopoverMenu(act.Menu)
+				}
 				if row.Clicked() {
 					a.drawerOpen = false
 					if act.Do != nil {
@@ -499,6 +594,35 @@ func (a *App) drawer(c *ui.Context, p Palette, st Style, u Units, width float32,
 			}
 		})
 		a.sidebarFooter(c, p, st, u, collapsed)
+	})
+}
+
+// drawerHeading is a section's title among the drawer's entries, with
+// the action's small button at its end when it has an icon and Do; a
+// collapsed drawer shows a line in its place.
+func (a *App) drawerHeading(c *ui.Context, p Palette, st Style, u Units, act Action, collapsed, first bool) {
+	top := float32(u.LargeSpacing * 1.5)
+	if first {
+		top = u.SmallSpacing
+	}
+	if collapsed {
+		if !first {
+			ui.Box(c).Height(1).Margin(u.MediumSpacing, u.SmallSpacing, u.MediumSpacing, u.SmallSpacing).Background(st.separator(p)).Shrink(0)
+		}
+		return
+	}
+	ui.Row(c).Height(28).Shrink(0).AlignItems(ui.Center).Padding(top, u.SmallSpacing, 0, u.LargeSpacing).Children(func() {
+		ui.Text(c, act.Text).FontSize(12).Bold().TextColor(p.Text.Alpha(0.7)).Grow(1).SingleLine().Ellipsis("…")
+		if act.Do != nil && (act.SVG != nil || Icon(act.Icon, u.IconSmall) != nil) {
+			e := a.actionButton(c, p, st, u, Action{Text: act.Subtitle, Icon: act.Icon, SVG: act.SVG})
+			e.Size(24, 24)
+			if e.Clicked() {
+				act.Do()
+			}
+		}
+		if act.Menu != nil {
+			a.iconButton(c.Key("menu"), p, st, u, "overflow-menu", act.Text).Size(24, 24).PopoverMenuButton(act.Menu)
+		}
 	})
 }
 
@@ -516,3 +640,5 @@ func (a *App) overlayDrawer(c *ui.Context, p Palette, st Style, u Units, width f
 }
 
 var snappy = ui.Snappy
+
+func itoa(i int) string { return strconv.Itoa(i) }

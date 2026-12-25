@@ -188,3 +188,38 @@ func TestSidebarCollapsesAndCenterStays(t *testing.T) {
 		t.Error("did not expand")
 	}
 }
+
+func TestBarePageAndRichDrawer(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	var framed, overlaid, chosen, added int
+	a := &App{Title: "Prova"}
+	a.Pages.Push(&Page{Title: "Terminale", Bare: true, Content: func(c *ui.Context, pc *PageContext) {
+		ui.Text(c, "contenuto")
+	}})
+	a.Frame = func(*ui.Context) {
+		framed++
+		a.Drawer = []Action{
+			{Text: "Schede", Heading: true, Icon: "list-add", Subtitle: "Nuova scheda", Do: func() { added++ }},
+			{Key: "t1", Text: "~", Subtitle: "/home", Checked: true, Do: func() { chosen++ }},
+		}
+	}
+	a.Overlay = func(c *ui.Context) { overlaid++ }
+	tr := ui.NewTester(a.View, 1100, 600)
+	tr.Frame()
+	texts := tr.Texts()
+	for _, want := range []string{"Terminale", "contenuto", "Schede", "~", "/home"} {
+		if !contains(texts, want) {
+			t.Errorf("missing %q in %v", want, texts)
+		}
+	}
+	if framed == 0 || overlaid == 0 {
+		t.Errorf("Frame ran %d times, Overlay %d", framed, overlaid)
+	}
+	if err := tr.Click("Nuova scheda"); err != nil {
+		t.Fatalf("the heading has no button: %v", err)
+	}
+	tr.Frame()
+	if added != 1 {
+		t.Errorf("the heading's button ran %d times", added)
+	}
+}

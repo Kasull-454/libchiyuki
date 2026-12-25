@@ -247,7 +247,14 @@ Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove voglio
   larga è una barra laterale e da stretta si apre sopra il contenuto dal pulsante menu, e una fila di
   pagine (`Pages`, il `PageRow`): da larga mostra affiancate tutte le pagine che ci stanno, in colonne
   di 20 unità, da stretta solo l'ultima, con il pulsante indietro.
-- `Page`: titolo, azioni nell'intestazione (icone dal tema) e contenuto che scorre.
+- `Page`: titolo, azioni nell'intestazione (icone dal tema) e contenuto che scorre; `Bare` dà al
+  contenuto tutta la colonna, senza scorrimento né margini (un terminale, una mappa).
+- `Action`, oltre a testo, icona, `Checked` e `Do`: `SVG` (un logo nei suoi colori al posto
+  dell'icona), `Subtitle` (una seconda riga nel cassetto), `Menu` (il menu della voce col clic destro,
+  o il menu del pulsante dell'intestazione se l'azione non ha `Do`), `Heading` (il titolo di una
+  sezione del cassetto, con un pulsante se ha icona e `Do`) e `Key` (per le voci che si spostano).
+- `App.Frame` gira all'inizio di ogni fotogramma, per aggiornare cassetto e pagine; `App.Overlay`
+  disegna sopra tutta la finestra, come i dialoghi dell'app.
 - Colori dallo schema di Plasma (`Palette`, e un `ui.Theme` per i widget di MyGO), icone dal tema,
   forme da uno stile (`Style`): `Breeze`, quello di Plasma 6, con angoli di 5 px, contorni
   sottili e l'accento traslucido con il suo bordo per la riga scelta e sotto il puntatore; oppure
