@@ -1,6 +1,10 @@
 package kirigo
 
-import "github.com/egoist/mygo/ui"
+import (
+	"github.com/egoist/mygo/ui"
+
+	"github.com/Kasull-454/libchiyuki/controls"
+)
 
 // Sidebar is the global drawer where the window is wide: what goes at its
 // top and bottom, and whether it collapses to its icons, as the sidebars
@@ -26,10 +30,171 @@ type Sidebar struct {
 	// CollapsedWidth is the collapsed sidebar's width in grid units: 0
 	// is 3, an icon with its margins.
 	CollapsedWidth float32
+
+	// Logo is the app's logo at the top of the drawer, drawn in the
+	// accent; LogoIcons are icon theme names tried first ("distributor-
+	// logo"), drawn in their own colors. Where the sidebar is
+	// Collapsible, the logo collapses and expands it (ToggleLogo).
+	Logo      *ui.SVG
+	LogoIcons []string
+	// LogoSize is the logo's size: 0 is 20.
+	LogoSize float32
+	// Title and Subtitle are written beside the logo while the sidebar is
+	// expanded: Title "" is the app's Title. Header, when set, takes their
+	// place, after the logo.
+	Title, Subtitle string
+	// ToggleAt is where the button that collapses and expands the sidebar
+	// is: ToggleFooter (the default), ToggleHeader, ToggleLogo, or
+	// ToggleNone for the app's own (Toggle).
+	ToggleAt ToggleAt
+	// OnToggle is called once the sidebar collapsed or expanded, by its
+	// button or Toggle: where the app keeps the choice for its next start.
+	OnToggle func(collapsed bool)
+	// CollapseLabel and ExpandLabel are the collapse button's tooltips, in
+	// the app's language: "" is Italian. ToggleIcon is its icon where the
+	// icon theme has no sidebar-collapse and sidebar-expand.
+	CollapseLabel, ExpandLabel string
+	ToggleIcon                 *ui.SVG
 }
 
-// Toggle collapses the sidebar, or expands it.
-func (s *Sidebar) Toggle() { s.Collapsed = !s.Collapsed }
+// ToggleAt is where a Sidebar's collapse button is.
+type ToggleAt int
+
+const (
+	// ToggleFooter is a button at the drawer's bottom.
+	ToggleFooter ToggleAt = iota
+	// ToggleHeader is a button at the drawer's top, after the window's
+	// buttons, as Dolphin's and SiC-tty's.
+	ToggleHeader
+	// ToggleLogo is the Logo itself, as StratoTanker's.
+	ToggleLogo
+	// ToggleNone leaves the button out: the app calls Toggle.
+	ToggleNone
+)
+
+// Toggle collapses the sidebar, or expands it, and tells OnToggle.
+func (s *Sidebar) Toggle() {
+	s.Collapsed = !s.Collapsed
+	if s.OnToggle != nil {
+		s.OnToggle(s.Collapsed)
+	}
+}
+
+// toggleAt is where the collapse button is, NoToggle and a logo counted.
+func (s *Sidebar) toggleAt() ToggleAt {
+	switch {
+	case !s.Collapsible || s.NoToggle:
+		return ToggleNone
+	case s.ToggleAt == ToggleFooter && (s.Logo != nil || len(s.LogoIcons) > 0):
+		return ToggleLogo // the logo is the button, where the app gave one
+	}
+	return s.ToggleAt
+}
+
+// toggleLabel is the collapse button's theme icon and tooltip.
+func (s *Sidebar) toggleLabel(collapsed bool) (icon, label string) {
+	if collapsed {
+		icon, label = "sidebar-expand", "Estendi la barra laterale"
+		if s.ExpandLabel != "" {
+			label = s.ExpandLabel
+		}
+		return icon, label
+	}
+	icon, label = "sidebar-collapse", "Riduci la barra laterale"
+	if s.CollapseLabel != "" {
+		label = s.CollapseLabel
+	}
+	return icon, label
+}
+
+// toggleButton is the collapse button: the theme's icon, else ToggleIcon.
+func (a *App) toggleButton(c *ui.Context, p Palette, st Style, u Units, collapsed bool) ui.Element {
+	s := &a.Sidebar
+	icon, label := s.toggleLabel(collapsed)
+	if s.ToggleIcon == nil || Icon(icon, u.IconSmall) != nil {
+		return a.iconButton(c, p, st, u, icon, label)
+	}
+	e := ui.ButtonBase(c).Size(30, 30).Radius(st.ButtonRadius).Center().TextColor(p.HeaderText).
+		Label(label).Tooltip(label).Cursor(ui.CursorPointer)
+	if e.Pressed() {
+		st.Pressed.paint(e, st.hover(p))
+	} else if e.Hovered() {
+		st.Hovered.paint(e, st.hover(p))
+	}
+	e.Children(func() { ui.Icon(c, s.ToggleIcon).Size(u.IconSmall, u.IconSmall) })
+	return e
+}
+
+// sidebarHead is the drawer's header after the window's buttons: the
+// collapse button where it goes at the top, the logo, then the title and
+// subtitle, or the app's Header.
+func (a *App) sidebarHead(c *ui.Context, p Palette, st Style, u Units, collapsed bool) {
+	s := &a.Sidebar
+	at := s.toggleAt()
+	if at == ToggleHeader {
+		if a.toggleButton(c.Key("kirigo-sidebar-toggle"), p, st, u, collapsed).Clicked() {
+			s.Toggle()
+		}
+	}
+	if s.Logo != nil || len(s.LogoIcons) > 0 {
+		a.sidebarLogo(c, p, st, at == ToggleLogo, collapsed)
+	}
+	if s.Header != nil {
+		s.Header(c, collapsed)
+		return
+	}
+	if collapsed {
+		return
+	}
+	title := s.Title
+	if title == "" {
+		title = a.Title
+	}
+	ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Padding(0, 0, 0, u.SmallSpacing).Children(func() {
+		ui.Text(c, title).FontSize(15).Bold().TextColor(p.HeaderText).SingleLine().Ellipsis("…")
+		if s.Subtitle != "" {
+			ui.Text(c, s.Subtitle).FontSize(11.5).TextColor(p.HeaderText.Alpha(0.7)).SingleLine().Ellipsis("…")
+		}
+	})
+}
+
+// sidebarLogo is the logo, a button that collapses and expands the
+// sidebar where toggles.
+func (a *App) sidebarLogo(c *ui.Context, p Palette, st Style, toggles, collapsed bool) {
+	s := &a.Sidebar
+	size := s.LogoSize
+	if size == 0 {
+		size = 20
+	}
+	draw := func() {
+		if len(s.LogoIcons) > 0 {
+			if svg := controls.ThemeIcon(int(size+0.5), s.LogoIcons...); svg != nil {
+				ui.Image(c, svg).Size(size, size)
+				return
+			}
+		}
+		if s.Logo != nil {
+			ui.Icon(c, s.Logo).Size(size, size).TextColor(p.Accent)
+		}
+	}
+	box := max(size+12, 32)
+	if !toggles {
+		ui.Row(c.Key("kirigo-sidebar-logo")).Size(box, box).Shrink(0).Center().Children(draw)
+		return
+	}
+	_, label := s.toggleLabel(collapsed)
+	b := ui.ButtonBase(c.Key("kirigo-sidebar-logo")).Size(box, box).Radius(st.ButtonRadius).Center().Shrink(0).
+		Label(label).Tooltip(label).Cursor(ui.CursorPointer)
+	if b.Pressed() {
+		st.Pressed.paint(b, st.hover(p))
+	} else if b.Hovered() {
+		st.Hovered.paint(b, st.hover(p))
+	}
+	b.Children(draw)
+	if b.Clicked() {
+		s.Toggle()
+	}
+}
 
 func (a *App) collapsedWidth(u Units) float32 {
 	w := a.Sidebar.CollapsedWidth
@@ -46,7 +211,7 @@ func (a *App) sidebarCollapsed(overlay bool) bool {
 
 // sidebarFooter is the drawer's footer and its collapse button.
 func (a *App) sidebarFooter(c *ui.Context, p Palette, st Style, u Units, collapsed bool) {
-	toggle := a.Sidebar.Collapsible && !a.Sidebar.NoToggle
+	toggle := a.Sidebar.toggleAt() == ToggleFooter
 	if a.Sidebar.Footer == nil && !toggle {
 		return
 	}
@@ -64,11 +229,7 @@ func (a *App) sidebarFooter(c *ui.Context, p Palette, st Style, u Units, collaps
 		if !toggle {
 			return
 		}
-		icon, label := "sidebar-collapse", "Riduci la barra laterale"
-		if collapsed {
-			icon, label = "sidebar-expand", "Estendi la barra laterale"
-		}
-		if a.iconButton(c, p, st, u, icon, label).AlignSelf(ui.End).Clicked() {
+		if a.toggleButton(c, p, st, u, collapsed).AlignSelf(ui.End).Clicked() {
 			a.Sidebar.Toggle()
 		}
 	})

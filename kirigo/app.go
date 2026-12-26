@@ -548,11 +548,7 @@ func (a *App) drawer(c *ui.Context, p Palette, st Style, u Units, width float32,
 	collapsed := a.sidebarCollapsed(overlay)
 	d.Children(func() {
 		a.header(c, p, st, u, ui.Transparent, !collapsed || a.Sidebar.KeepButtons, false, func() {
-			if a.Sidebar.Header != nil {
-				a.Sidebar.Header(c, collapsed)
-			} else if !collapsed {
-				ui.Text(c, a.Title).FontSize(15).Bold().TextColor(p.HeaderText).Grow(1).Ellipsis("…").Padding(0, 0, 0, u.SmallSpacing)
-			}
+			a.sidebarHead(c, p, st, u, collapsed)
 		})
 		ui.Scroll(c).Grow(1).Padding(u.MediumSpacing).Gap(2).Children(func() {
 			for i, act := range a.Drawer {

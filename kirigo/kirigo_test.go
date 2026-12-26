@@ -243,3 +243,54 @@ func TestTranslucentTakesClicks(t *testing.T) {
 		t.Error("a click on the drawer did not reach it in a translucent window")
 	}
 }
+
+func TestSidebarLogoTitleAndToggles(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	logo := ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="currentColor"/></svg>`))
+	var told []bool
+	a := testApp()
+	a.Sidebar = Sidebar{
+		Collapsible: true, Logo: logo, Title: "Gemma", Subtitle: "una prova",
+		OnToggle: func(collapsed bool) { told = append(told, collapsed) },
+	}
+	tt := ui.NewTester(a.View, 1100, 600)
+	tt.Frame()
+	if !tt.HasText("Gemma") || !tt.HasText("una prova") {
+		t.Fatalf("no title and subtitle: %v", tt.Texts())
+	}
+	// With a logo and no other choice, the logo is the button; the
+	// footer has none.
+	if err := tt.Click("Riduci la barra laterale"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.Sidebar.Collapsed || tt.HasText("Gemma") {
+		t.Errorf("logo did not collapse: collapsed %v, texts %v", a.Sidebar.Collapsed, tt.Texts())
+	}
+	if err := tt.Click("Estendi la barra laterale"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(told) != 2 || told[0] != true || told[1] != false {
+		t.Errorf("OnToggle got %v, want [true false]", told)
+	}
+
+	// At the top: a button in the header, the logo only a picture.
+	a.Sidebar.ToggleAt = ToggleHeader
+	tt.Frame()
+	if err := tt.Click("Riduci la barra laterale"); err != nil || !a.Sidebar.Collapsed {
+		t.Errorf("header button: %v, collapsed %v", err, a.Sidebar.Collapsed)
+	}
+	tt.Frame()
+
+	// None: the app's own; Toggle still tells OnToggle.
+	a.Sidebar.ToggleAt = ToggleNone
+	tt.Frame()
+	if _, ok := tt.Find("Estendi la barra laterale"); ok {
+		t.Error("a collapse button with ToggleNone")
+	}
+	a.Sidebar.Toggle()
+	if a.Sidebar.Collapsed || told[len(told)-1] != false {
+		t.Errorf("Toggle: collapsed %v, told %v", a.Sidebar.Collapsed, told)
+	}
+}
