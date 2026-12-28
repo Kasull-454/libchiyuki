@@ -29,8 +29,12 @@ type Settings struct {
 	// IconTheme is the icon theme's name (as "breeze"): kdeglobals' under
 	// Plasma, GTK's elsewhere (LookupIcon finds its icons).
 	IconTheme string
-	// Scheme is the color scheme's colors (Breeze outside Plasma).
-	Scheme Scheme
+	// Scheme is the color scheme's colors: the app's (SetScheme), the
+	// user's for Chiyuki apps (chiyukiappsrc ColorScheme), else Plasma's
+	// (Breeze outside Plasma). SchemeFrom tells which: FromApp, FromPrefs
+	// or FromPlasma.
+	Scheme     Scheme
+	SchemeFrom string
 	// RecolorThemeIcons tells whether the window buttons draw the icon
 	// theme's icons in the text's color (true) or in their own colors.
 	// Under the MyGOterial KWin decoration it is its "Colour all theme
@@ -73,9 +77,16 @@ func Read() Settings {
 	s.prefs = readPrefs(ReadConfig(PrefsFile))
 	s.Darkly = readDarkly(ReadConfig("darklyrc"))
 	s.BreezeNG = readBreezeNG(ReadConfig("breezengrc"))
-	if !s.Plasma {
-		return s
+	if s.Plasma {
+		readPlasma(&s)
 	}
+	applyScheme(&s)
+	return s
+}
+
+// readPlasma reads what Plasma's files set: KWin's layout, the color
+// scheme and the accent, the widget style.
+func readPlasma(s *Settings) {
 	kwin := ReadConfig("kwinrc")
 	s.Layout = readLayout(kwin)
 	s.RecolorThemeIcons = readRecolorThemeIcons(kwin)
@@ -85,6 +96,7 @@ func Read() Settings {
 		s.WidgetStyle = strings.TrimSpace(v)
 	}
 	s.Scheme = readScheme(g)
+	s.Scheme.Name = s.ColorScheme
 	if v, ok := g.Get("General", "AccentColor"); ok {
 		s.Accent, s.HasAccent = parseRGB(v)
 	}
@@ -93,7 +105,6 @@ func Read() Settings {
 			s.Accent, s.HasAccent = parseRGB(v)
 		}
 	}
-	return s
 }
 
 // parseRGB reads "r,g,b" (or "r,g,b,a") or "#rrggbb".
@@ -170,7 +181,8 @@ func Current() Settings {
 }
 
 // Refresh makes the next Current read the files again, without waiting
-// for its check: for a tool that has just written chiyukiappsrc.
+// for its check: for a tool that has just written chiyukiappsrc. SetScheme
+// and SetAppID call it.
 func Refresh() {
 	cache.Lock()
 	cache.read = false
@@ -181,7 +193,7 @@ func Refresh() {
 func (s Settings) Equal(o Settings) bool {
 	return s.Plasma == o.Plasma && s.Layout.String() == o.Layout.String() &&
 		s.Accent == o.Accent && s.HasAccent == o.HasAccent && s.ColorScheme == o.ColorScheme &&
-		s.IconTheme == o.IconTheme && s.WidgetStyle == o.WidgetStyle && s.Darkly == o.Darkly && s.BreezeNG == o.BreezeNG && s.Scheme == o.Scheme && s.RecolorThemeIcons == o.RecolorThemeIcons &&
+		s.IconTheme == o.IconTheme && s.WidgetStyle == o.WidgetStyle && s.Darkly == o.Darkly && s.BreezeNG == o.BreezeNG && s.Scheme == o.Scheme && s.SchemeFrom == o.SchemeFrom && s.RecolorThemeIcons == o.RecolorThemeIcons &&
 		reflect.DeepEqual(s.prefs, o.prefs)
 }
 

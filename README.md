@@ -341,6 +341,56 @@ nel tema `hicolor`.
 go run ./cmd/chiyuki-settings
 ```
 
+## Schemi colore dell'app
+
+Di base le app libchiyuki hanno lo schema colori di Plasma (`kdeglobals`). Un'app può sceglierne un
+altro, e anche l'utente, per tutte le app Chiyuki o per una sola. In ordine, vince:
+
+1. lo schema scelto dall'app, con `kde.SetScheme(&s)` (dalle sue impostazioni);
+2. quello scelto dall'utente per l'app in `~/.config/chiyukiappsrc`, `[App][id]` `ColorScheme=`
+   (`id` è `kirigo.App.AppID`, o `Bar.AppID`; `kde.SetAppID` lo dice prima della prima finestra);
+3. quello scelto dall'utente per tutte le app Chiyuki, `[General]` `ColorScheme=`: è ciò che scrive
+   un'app di impostazioni comune (per esempio un futuro "Chiyuki MakeUp");
+4. quello di Plasma (Breeze fuori da Plasma).
+
+```ini
+[General]
+ColorScheme=nord
+
+[App][fatturas-actor]
+ColorScheme=plasma
+```
+
+`ColorScheme` è l'ID di uno schema pronto (`nord`), il nome di uno schema KDE installato in
+`color-schemes` (`BreezeDark`), il percorso di un file `.colors`, oppure `plasma` per lo schema di
+Plasma anche dove `[General]` ne sceglie un altro.
+
+```go
+s, _ := kde.SchemeByID("rose-pine")
+kde.SetScheme(&s) // da qualsiasi goroutine; poi Window.Invalidate()
+kde.SetScheme(nil) // di nuovo la scelta dell'utente, o Plasma
+```
+
+Con uno schema scelto, `kde.Current()` ha quello schema in `Scheme`, la sua selezione come accento
+(`HasAccent`) e il suo nome in `ColorScheme`; `SchemeFrom` dice da dove viene (`kde.FromApp`,
+`kde.FromPrefs`, `kde.FromPlasma`). Lo seguono `plasma`, gli stili di kiriGO (Breeze, Darkly,
+Aurora) e kiriGO, senza altro. Vale anche su Windows, sopra la copia dell'aspetto che l'app incorpora.
+
+Gli schemi pronti (`kde.Schemes()`, `kde.SchemeByID`), con ID stabili: `breeze`, `breeze-dark` (i
+valori di KDE), `nord`, `nord-light`, `gruvbox-dark`, `gruvbox-light`, `rose-pine`, `rose-pine-moon`,
+`rose-pine-dawn`, `catppuccin-mocha`, `catppuccin-latte`, `dracula`, `tokyonight`, `solarized-dark`,
+`solarized-light`, `one-half-dark`, `one-half-light`. Sono gli stessi temi che SiC-tty offre per il
+terminale: i colori vengono dalle palette di iTerm2-Color-Schemes (MIT) come Ghostty le ha, copiate
+in `kde/schemes_table.go`, e la vista è lo sfondo del terminale, la finestra un poco più scura (o
+più chiara nei temi chiari) nella stessa tinta, l'accento il più vivo fra blu e magenta, errori,
+successi, avvisi e link i suoi rosso, verde, giallo e blu. Ogni testo è controllato perché si legga
+(contrasto WCAG di almeno 4,5, e 3 per il testo secondario e i colori di stato). I nomi
+(`NamedScheme.Name`) sono quelli originali: un'app che li mostra in italiano li traduce dall'ID.
+
+`kde.InstalledSchemes()` elenca gli schemi KDE installati, per una pagina di impostazioni;
+`kde.ParseScheme(data)` legge un file `.colors` (i gruppi `Colors:*` di `kdeglobals`), per uno
+schema che un'app incorpora; `kde.Contrast(a, b)` è il contrasto WCAG di due colori.
+
 ## Usarla in un'app
 
 ```sh
@@ -365,6 +415,16 @@ Per pubblicare una nuova versione: commit, `git tag vX.Y.Z`, `git push --tags`, 
 richiede comunque). RPM non vede le librerie aperte così: se uno spec vuole dichiararle, vanno scritte a
 mano. Il menu globale ha bisogno del modulo appmenu di kded (`plasma-workspace`); senza, il pulsante
 del menu apre quello di MyGO.
+
+## Note di versione
+
+### v0.5.1
+
+- Schemi colore dell'app: `kde.SetScheme` per lo schema scelto da un'app, `ColorScheme` in
+  `chiyukiappsrc` per quello scelto dall'utente (per tutte le app o per una), gli schemi pronti
+  (`kde.Schemes`, `kde.SchemeByID`), `kde.InstalledSchemes`, `kde.ParseScheme`, `kde.Contrast`.
+- `kde.Settings.SchemeFrom`, `kde.Scheme.Name`, `kde.Prefs.ColorScheme`, `kde.SetAppID`; `controls`
+  dice a `kde` l'ID dell'app alla prima finestra.
 
 ## Test
 

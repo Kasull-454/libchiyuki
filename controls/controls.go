@@ -178,6 +178,12 @@ func (b *Bar) integrate() {
 	v, loaded := integrated.LoadOrStore(w, &windowState{})
 	st := v.(*windowState)
 	if !loaded {
+		// The app's group of chiyukiappsrc chooses its color scheme too.
+		id := b.AppID
+		if id == "" {
+			id = mygo.App.Name()
+		}
+		kde.SetAppID(id)
 		ctx, cancel := context.WithCancel(context.Background())
 		kde.Watch(ctx, func(kde.Settings) { mygo.RunOnMain(w.Invalidate) })
 		w.OnClosed(func() {

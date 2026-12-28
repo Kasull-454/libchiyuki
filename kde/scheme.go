@@ -4,6 +4,9 @@ package kde
 // kdeglobals' [Colors:*] groups. A color the file does not set is Breeze's
 // (light, or dark where the window's background is dark).
 type Scheme struct {
+	// Name is the scheme's name, as written ("Breeze Dark"); "" for
+	// Plasma's own unless kdeglobals names it.
+	Name string
 	// Window is the window's background and text, InactiveText its
 	// secondary text.
 	Window, WindowText, InactiveText RGB
@@ -35,6 +38,7 @@ func luma(c RGB) int { return (299*int(c.R) + 587*int(c.G) + 114*int(c.B)) / 100
 // set.
 var (
 	BreezeLight = Scheme{
+		Name:   "Breeze",
 		Window: RGB{239, 240, 241}, WindowText: RGB{35, 38, 41}, InactiveText: RGB{112, 125, 138},
 		View: RGB{255, 255, 255}, ViewText: RGB{35, 38, 41},
 		Header: RGB{222, 224, 226}, HeaderText: RGB{35, 38, 41},
@@ -45,6 +49,7 @@ var (
 		Hover: RGB{61, 174, 233}, Focus: RGB{61, 174, 233},
 	}
 	BreezeDark = Scheme{
+		Name:   "Breeze Dark",
 		Window: RGB{32, 35, 38}, WindowText: RGB{252, 252, 252}, InactiveText: RGB{161, 169, 177},
 		View: RGB{20, 22, 24}, ViewText: RGB{252, 252, 252},
 		Header: RGB{39, 44, 49}, HeaderText: RGB{252, 252, 252},
@@ -65,8 +70,10 @@ func readScheme(g *Config) Scheme {
 		return RGB{}, false
 	}
 	s := BreezeLight
+	s.Name = ""
 	if bg, ok := color("Colors:Window", "BackgroundNormal"); ok && luma(bg) < 128 {
 		s = BreezeDark
+		s.Name = ""
 	}
 	set := func(dst *RGB, group, key string) bool {
 		if c, ok := color(group, key); ok {

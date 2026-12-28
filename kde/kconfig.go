@@ -6,6 +6,7 @@ package kde
 
 import (
 	"bufio"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -74,6 +75,11 @@ func (c *Config) merge(path string, locked map[string]bool) {
 		return
 	}
 	defer f.Close()
+	c.mergeReader(f, locked)
+}
+
+// mergeReader reads one file's content over c, as merge.
+func (c *Config) mergeReader(f io.Reader, locked map[string]bool) {
 	// Locks this file sets apply from the next file on.
 	newLocks := map[string]bool{}
 	defer func() {

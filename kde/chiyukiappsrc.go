@@ -21,6 +21,7 @@ const PrefsFile = "chiyukiappsrc"
 //	ButtonsOnRight=IAX
 //	HiddenButtons=FS
 //	GlobalMenu=false
+//	ColorScheme=nord
 //
 //	[App][org.example.app]
 //	HiddenButtons=
@@ -44,11 +45,16 @@ type Prefs struct {
 	Hidden []Button
 	// NoGlobalMenu keeps the app's menu out of Plasma's Global Menu.
 	NoGlobalMenu bool
+	// ColorScheme is the color scheme the apps wear over Plasma's: a ready
+	// scheme's ID ("nord"), an installed KDE scheme ("BreezeDark"), the
+	// path of a .colors file, or "plasma" for Plasma's (LookupScheme).
+	ColorScheme string
 }
 
 // prefsLayer is one group of chiyukiappsrc: nil is a key it does not set.
 type prefsLayer struct {
 	style, scale, icons, themeColors *string
+	colorScheme                      *string // as written: KDE names keep their case
 	left, right, hidden              *[]Button
 	globalMenu                       *bool
 }
@@ -103,6 +109,10 @@ func readLayer(c *Config, g string) prefsLayer {
 	l.themeColors = word("ThemeColors", "decoration", "recolor", "own")
 	l.left, l.right = buttons("ButtonsOnLeft"), buttons("ButtonsOnRight")
 	l.hidden = buttons("HiddenButtons")
+	if v, ok := c.Get(g, "ColorScheme"); ok {
+		v = strings.TrimSpace(v)
+		l.colorScheme = &v
+	}
 	if v, ok := c.Get(g, "GlobalMenu"); ok {
 		switch strings.ToLower(strings.TrimSpace(v)) {
 		case "true":
@@ -142,6 +152,9 @@ func (l prefsLayer) over(o prefsLayer) prefsLayer {
 	if o.globalMenu != nil {
 		l.globalMenu = o.globalMenu
 	}
+	if o.colorScheme != nil {
+		l.colorScheme = o.colorScheme
+	}
 	return l
 }
 
@@ -179,6 +192,9 @@ func (s Settings) Prefs(app string) Prefs {
 		p.Hidden = *l.hidden
 	}
 	p.NoGlobalMenu = l.globalMenu != nil && !*l.globalMenu
+	if l.colorScheme != nil {
+		p.ColorScheme = *l.colorScheme
+	}
 	return p
 }
 
