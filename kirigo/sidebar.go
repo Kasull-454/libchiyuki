@@ -37,6 +37,10 @@ type Sidebar struct {
 	// Collapsible, the logo collapses and expands it (ToggleLogo).
 	Logo      *ui.SVG
 	LogoIcons []string
+	// LogoImage is the app's own icon, in its colors, where it is not in
+	// the icon theme (as the PNG the app sets as its window's icon,
+	// ui.DecodeImage): it comes after LogoIcons, before Logo.
+	LogoImage ui.ImageSource
 	// LogoSize is the logo's size: 0 is 20.
 	LogoSize float32
 	// Title and Subtitle are written beside the logo while the sidebar is
@@ -80,12 +84,17 @@ func (s *Sidebar) Toggle() {
 	}
 }
 
+// hasLogo reports whether the app gave the sidebar a logo, of any kind.
+func (s *Sidebar) hasLogo() bool {
+	return s.Logo != nil || len(s.LogoIcons) > 0 || s.LogoImage != nil
+}
+
 // toggleAt is where the collapse button is, NoToggle and a logo counted.
 func (s *Sidebar) toggleAt() ToggleAt {
 	switch {
 	case !s.Collapsible || s.NoToggle:
 		return ToggleNone
-	case s.ToggleAt == ToggleFooter && (s.Logo != nil || len(s.LogoIcons) > 0):
+	case s.ToggleAt == ToggleFooter && s.hasLogo():
 		return ToggleLogo // the logo is the button, where the app gave one
 	}
 	return s.ToggleAt
@@ -136,7 +145,7 @@ func (a *App) sidebarHead(c *ui.Context, p Palette, st Style, u Units, collapsed
 			s.Toggle()
 		}
 	}
-	if s.Logo != nil || len(s.LogoIcons) > 0 {
+	if s.hasLogo() {
 		a.sidebarLogo(c, p, st, at == ToggleLogo, collapsed)
 	}
 	if s.Header != nil {
@@ -172,6 +181,10 @@ func (a *App) sidebarLogo(c *ui.Context, p Palette, st Style, toggles, collapsed
 				ui.Image(c, svg).Size(size, size)
 				return
 			}
+		}
+		if s.LogoImage != nil {
+			ui.Image(c, s.LogoImage).Size(size, size)
+			return
 		}
 		if s.Logo != nil {
 			ui.Icon(c, s.Logo).Size(size, size).TextColor(p.Accent)

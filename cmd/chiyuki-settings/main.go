@@ -57,44 +57,129 @@ func tr(key string, args ...string) string {
 	return catalog.Format(i18n.Locale(), key, m)
 }
 
-// section is an entry of the drawer and the page it opens.
+// section is an entry of the drawer and the page it opens. Its icon is an
+// action icon, drawn in one color as kiriGO draws them: the "preferences-"
+// ones of Breeze are in color, and come out as a blot.
 type section struct {
 	key, title, icon string
 	page             func() *kirigo.Page
+	// subtitle is the entry's second line, read every frame.
+	subtitle func() string
 }
 
 type settings struct {
 	app     kirigo.App
 	current string
+	// collapse is the menu's entry that collapses the sidebar.
+	collapse *mygo.MenuItem
 }
 
-func (s *settings) sections() []section {
-	return []section{
-		{"apps", tr("apps"), "preferences-desktop-theme-global", s.appsPage},
-		{"style", tr("style"), "preferences-desktop-theme-applications", func() *kirigo.Page { return modulePage(styleModule, "style", "styleExplain", "styleNotInUse") }},
-		{"decoration", tr("decoration"), "preferences-desktop-theme-windowdecorations", func() *kirigo.Page {
-			return modulePage(decorationModule, "decoration", "decorationExplain", "decorationNotInUse")
+func (s *settings) sections() (chiyuki, plasma []section, about section) {
+	chiyuki = []section{
+		{"apps", tr("apps"), "window-duplicate", s.appsPage, func() string {
+			return tr("styleNow", "name", styleName(s.app.CurrentStyle().Name))
 		}},
-		{"about", tr("about"), "help-about", aboutPage},
 	}
+	module := func(key, icon string, m *module, explain, notInUse string) section {
+		return section{key, tr(key), icon,
+			func() *kirigo.Page { return modulePage(m, key, explain, notInUse) },
+			func() string { return tr(m.status().label()) }}
+	}
+	plasma = []section{
+		module("style", "draw-brush", styleModule, "styleExplain", "styleNotInUse"),
+		module("decoration", "window", decorationModule, "decorationExplain", "decorationNotInUse"),
+	}
+	about = section{"about", tr("about"), "help-about", aboutPage, nil}
+	return
 }
 
 // show opens section key in the page row.
 func (s *settings) show(key string) {
 	s.current = key
-	s.app.Drawer = s.app.Drawer[:0]
-	for _, sec := range s.sections() {
+	clear(moduleActions)
+	chiyuki, plasma, about := s.sections()
+	for _, sec := range append(append(chiyuki, plasma...), about) {
 		if sec.key == key {
 			s.app.Pages.ReplaceAll(sec.page())
 		}
-		s.app.Drawer = append(s.app.Drawer, kirigo.Action{
-			Text: sec.title, Icon: sec.icon, Checked: sec.key == key,
-			Do: func() { s.show(sec.key) },
-		})
 	}
+	s.drawer()
 	if s.app.Window != nil {
 		s.app.Window.Invalidate()
 	}
+}
+
+// drawer builds the drawer's entries, in two sections: the Chiyuki apps,
+// then Plasma's modules; each with its status under it.
+func (s *settings) drawer() {
+	chiyuki, plasma, about := s.sections()
+	d := s.app.Drawer[:0]
+	entry := func(sec section) kirigo.Action {
+		a := kirigo.Action{Text: sec.title, Icon: sec.icon, Checked: sec.key == s.current, Key: sec.key,
+			Do: func() { s.show(sec.key) }}
+		if sec.subtitle != nil {
+			a.Subtitle = sec.subtitle()
+		}
+		return a
+	}
+	d = append(d, kirigo.Action{Text: tr("sectionChiyuki"), Heading: true, Key: "h-chiyuki"})
+	for _, sec := range chiyuki {
+		d = append(d, entry(sec))
+	}
+	d = append(d, kirigo.Action{Text: tr("sectionPlasma"), Heading: true, Key: "h-plasma"})
+	for _, sec := range plasma {
+		d = append(d, entry(sec))
+	}
+	d = append(d, kirigo.Action{Text: tr("sectionApp"), Heading: true, Key: "h-app"}, entry(about))
+	s.app.Drawer = d
+}
+
+// frame runs before each frame is built: the drawer's statuses, the
+// module page's header, the menu's collapse entry.
+func (s *settings) frame(*ui.Context) {
+	s.drawer()
+	for _, set := range moduleActions {
+		set()
+	}
+	if s.collapse != nil && s.collapse.Checked != s.app.Sidebar.Collapsed {
+		s.collapse.SetChecked(s.app.Sidebar.Collapsed)
+		s.app.SetMenu(s.app.Menu)
+	}
+}
+
+// menu is the app's menu, in Plasma's Global Menu and in the header.
+func (s *settings) menu() *mygo.Menu {
+	s.collapse = &mygo.MenuItem{ID: "collapse", Label: tr("collapse"), Type: mygo.MenuItemCheckbox,
+		Accelerator: "CmdOrCtrl+B", Checked: s.app.Sidebar.Collapsed,
+		Click: func(it *mygo.MenuItem, w *mygo.Window) {
+			s.app.Sidebar.Collapsed = it.Checked
+			w.Invalidate()
+		}}
+	return mygo.NewMenu([]*mygo.MenuItem{
+		{Label: tr("appName"), Submenu: []*mygo.MenuItem{{Role: mygo.RoleQuit}}},
+		{Label: tr("menuView"), Submenu: []*mygo.MenuItem{s.collapse, mygo.Separator(), {Role: mygo.RoleToggleFullScreen}}},
+		{Label: tr("menuHelp"), Submenu: []*mygo.MenuItem{
+			{Label: tr("about"), Click: func(*mygo.MenuItem, *mygo.Window) { s.show("about") }},
+		}},
+	})
+}
+
+// newSettings is the app's state before its window: the first page, the
+// drawer, a sidebar that collapses to its icons as System Settings' does.
+func newSettings() *settings {
+	s := &settings{}
+	s.app.Title = tr("appName")
+	s.app.AppID = AppID
+	s.app.Sidebar = kirigo.Sidebar{Collapsible: true, KeepButtons: true,
+		CollapseLabel: tr("collapse"), ExpandLabel: tr("expand")}
+	// The app's icon at the top of the sidebar, left of its name, is the
+	// button that collapses it (kiriGO's ToggleLogo, given a logo).
+	if img, err := ui.DecodeImage(icon); err == nil {
+		s.app.Sidebar.LogoImage, s.app.Sidebar.LogoSize = img, 24
+	}
+	s.app.Frame = s.frame
+	s.show("apps")
+	return s
 }
 
 func aboutPage() *kirigo.Page {
@@ -108,14 +193,10 @@ func aboutPage() *kirigo.Page {
 
 func main() {
 	mygo.App.SetName(AppID)
-	s := &settings{}
-	s.app.Title = tr("appName")
-	s.show("apps")
+	s := newSettings()
 	mygo.App.WhenReady(func() {
-		s.app.Menu = mygo.NewMenu([]*mygo.MenuItem{
-			{Label: tr("appName"), Submenu: []*mygo.MenuItem{{Role: mygo.RoleQuit}}},
-		})
-		w := s.app.NewWindow(mygo.WindowOptions{Width: 960, Height: 620})
+		s.app.Menu = s.menu()
+		w := s.app.NewWindow(mygo.WindowOptions{Width: 1000, Height: 640})
 		if err := w.SetIcon(icon); err != nil {
 			log.Print(err)
 		}

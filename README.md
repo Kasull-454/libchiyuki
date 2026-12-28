@@ -257,6 +257,13 @@ Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove voglio
   fondo o, con `NoToggle`, da un pulsante dell'app; `KeepButtons` tiene da ridotta i pulsanti della
   finestra del lato sinistro (il menu della finestra di KWin) accanto all'`Header` dell'app. Da
   ridotta le voci restano alte come da aperta e i titoli delle sezioni restano, centrati.
+  In cima ci possono stare un logo (`Logo`, nel colore dell'accento, o `LogoIcons`, icone del tema
+  nei loro colori; `LogoSize`) con `Title` e `Subtitle` accanto. Il pulsante che riduce e allarga
+  sta dove dice `ToggleAt`: in fondo (`ToggleFooter`, il predefinito), nell'intestazione
+  (`ToggleHeader`), sul logo (`ToggleLogo`) o da nessuna parte (`ToggleNone`, l'app chiama
+  `Toggle`). `OnToggle(collapsed)` viene chiamato dopo ogni cambio, anche da `Toggle`, per salvare
+  la scelta; `CollapseLabel` ed `ExpandLabel` sono i suggerimenti del pulsante (vuoti: in italiano),
+  `ToggleIcon` la sua icona dove il tema non ha `sidebar-collapse` e `sidebar-expand`.
 - `Page.Background`: lo sfondo della pagina, che la sua intestazione condivide (un terminale e la sua
   barra, una superficie sola); `App.Opacity` è l'opacità delle pagine nello stile.
 - `App.Frame` gira all'inizio di ogni fotogramma, per aggiornare cassetto e pagine; `App.Overlay`
@@ -316,7 +323,11 @@ go run ./cmd/kirigo-cfg
 ## Impostazioni Chiyuki (`cmd/chiyuki-settings`, in costruzione)
 
 L'app che riunisce le impostazioni dell'aspetto Chiyuki, come fanno darkly-settings e klassy-settings
-per i loro. È fatta con kiriGO e ha una pagina per ognuno di questi:
+per i loro. È fatta con kiriGO, nel suo stile (`[App][chiyuki-settings]` di `chiyukiappsrc`, se no
+quello di Plasma). La barra laterale ha due sezioni, Chiyuki e Plasma, e si riduce alle icone dal
+pulsante in fondo o con Ctrl+B (Visualizza → Riduci la barra laterale), tenendo i pulsanti della
+finestra. Sotto ogni voce c'è lo stato: lo stile kiriGO in uso, oppure se il modulo è in uso, non in
+uso o non installato. Ci sono una pagina per ognuno di questi:
 
 - **App Chiyuki**: `chiyukiappsrc`, prima `[General]` e poi il gruppo di ogni app. Per ora la pagina mostra
   solo i valori; la modifica arriverà dopo;
@@ -351,6 +362,15 @@ altro, e anche l'utente, per tutte le app Chiyuki o per una sola. In ordine, vin
    (`id` è `kirigo.App.AppID`, o `Bar.AppID`; `kde.SetAppID` lo dice prima della prima finestra);
 3. quello scelto dall'utente per tutte le app Chiyuki, `[General]` `ColorScheme=`: è ciò che scrive
    un'app di impostazioni comune (per esempio un futuro "Chiyuki MakeUp");
+Per averla nel menu delle applicazioni (tra le Impostazioni), `install.sh` compila il programma in
+`~/.local/bin`, mette il launcher in `~/.local/share/applications` e l'icona nel tema `hicolor`,
+come PNG da 16 a 512 px, poi aggiorna la cache del menu di KDE (`kbuildsycoca6`). Con `PREFIX` si
+installa altrove; `--uninstall` toglie tutto.
+
+```sh
+cmd/chiyuki-settings/install.sh
+```
+
 4. quello di Plasma (Breeze fuori da Plasma).
 
 ```ini

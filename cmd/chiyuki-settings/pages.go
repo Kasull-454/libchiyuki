@@ -9,35 +9,53 @@ import (
 	"github.com/Kasull-454/libchiyuki/kirigo"
 )
 
+// moduleActions sets the header's actions of a module's page, by the page.
+var moduleActions = map[*kirigo.Page]func(){}
+
 // modulePage is the page of a module that opens in its own window: what
-// it does, whether Plasma uses it, and the button that opens it.
-func modulePage(m module, title, explain, notInUse string) *kirigo.Page {
+// it does, whether Plasma uses it, and the button that opens it, also in
+// the page's header.
+func modulePage(m *module, title, explain, notInUse string) *kirigo.Page {
 	var failed string
-	return &kirigo.Page{
+	open := func() {
+		failed = ""
+		if err := m.open(); err != nil {
+			failed = tr("openFailed", "error", err.Error())
+		}
+	}
+	pg := &kirigo.Page{
 		Title: tr(title),
 		Key:   "module-" + title,
-		Content: func(c *ui.Context, pc *kirigo.PageContext) {
-			ui.Text(c, tr(explain)).TextColor(pc.Palette.ViewText)
-			if !m.installed() {
-				kirigo.InlineMessage(c, pc, kirigo.Warning, tr("missing", "plugin", m.plugin))
-				return
-			}
-			if !m.inUse() {
-				kirigo.InlineMessage(c, pc, kirigo.Information, tr(notInUse))
-			}
-			if failed != "" {
-				kirigo.InlineMessage(c, pc, kirigo.Error, failed)
-			}
-			ui.Row(c).Children(func() {
-				if ui.Button(c, tr("open")).Clicked() {
-					failed = ""
-					if err := m.open(); err != nil {
-						failed = tr("openFailed", "error", err.Error())
-					}
-				}
-			})
-		},
 	}
+	// actions are the header's: the open button, while the module is there
+	// (App.Frame sets them, before the header is drawn).
+	moduleActions[pg] = func() {
+		if m.status() == moduleMissing {
+			pg.Actions = nil
+		} else if len(pg.Actions) == 0 {
+			pg.Actions = []kirigo.Action{{Text: tr("open"), Icon: "configure", Do: open}}
+		}
+	}
+	pg.Content = func(c *ui.Context, pc *kirigo.PageContext) {
+		st := m.status()
+		ui.Text(c, tr(explain)).TextColor(pc.Palette.ViewText)
+		switch st {
+		case moduleMissing:
+			kirigo.InlineMessage(c, pc, kirigo.Warning, tr("missing", "plugin", m.plugin))
+			return
+		case moduleNotInUse:
+			kirigo.InlineMessage(c, pc, kirigo.Information, tr(notInUse))
+		}
+		if failed != "" {
+			kirigo.InlineMessage(c, pc, kirigo.Error, failed)
+		}
+		ui.Row(c).Children(func() {
+			if ui.Button(c, tr("open")).Clicked() {
+				open()
+			}
+		})
+	}
+	return pg
 }
 
 // appsPage shows chiyukiappsrc: [General], then each app's group.
@@ -48,6 +66,7 @@ func (s *settings) appsPage() *kirigo.Page {
 		Content: func(c *ui.Context, pc *kirigo.PageContext) {
 			ks := kde.Current()
 			ui.Text(c, tr("appsExplain")).TextColor(pc.Palette.ViewText)
+			ui.Text(c, tr("styleHere", "name", styleName(pc.Style.Name))).TextColor(pc.Palette.MutedText)
 			kirigo.InlineMessage(c, pc, kirigo.Information, tr("readOnly"))
 			kirigo.FormLayout(c, pc, func(f *kirigo.Form) {
 				prefsRows(c, pc, f, tr("allApps"), ks.Prefs(""))
@@ -71,7 +90,13 @@ func prefsRows(c *ui.Context, pc *kirigo.PageContext, f *kirigo.Form, title stri
 		return v
 	}
 	f.Section(title)
-	f.Row(tr("widgetStyle"), func() { value(orUnset(p.Style)) })
+	f.Row(tr("widgetStyle"), func() {
+		if p.Style == "" {
+			value(tr("unset"))
+		} else {
+			value(styleName(p.Style))
+		}
+	})
 	f.Row(tr("scale"), func() { value(orUnset(strings.ToUpper(p.Scale))) })
 	f.Row(tr("icons"), func() { value(orUnset(p.Icons)) })
 	f.Row(tr("themeColors"), func() { value(orUnset(p.ThemeColors)) })
@@ -100,4 +125,12 @@ func prefsRows(c *ui.Context, pc *kirigo.PageContext, f *kirigo.Form, title stri
 			value(tr("on"))
 		}
 	})
+}
+
+// styleName is a kiriGO style's name, from its key ("darkly": "Darkly").
+func styleName(key string) string {
+	if key == "" {
+		return ""
+	}
+	return strings.ToUpper(key[:1]) + key[1:]
 }

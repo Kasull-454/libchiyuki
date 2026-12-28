@@ -28,5 +28,17 @@
   "missing": "The module is not installed: {plugin}",
   "openFailed": "Could not open the settings: {error}",
   "about": "About",
-  "aboutExplain": "Settings of the Chiyuki apps, of the application style and of the window decoration."
+  "aboutExplain": "Settings of the Chiyuki apps, of the application style and of the window decoration.",
+  "sectionChiyuki": "Chiyuki",
+  "sectionPlasma": "Plasma",
+  "sectionApp": "This app",
+  "statusInUse": "In use",
+  "statusNotInUse": "Not in use",
+  "statusMissing": "Not installed",
+  "styleNow": "Style: {name}",
+  "styleHere": "This window's kiriGO style: {name}.",
+  "menuView": "View",
+  "menuHelp": "Help",
+  "collapse": "Collapse the sidebar",
+  "expand": "Expand the sidebar"
 }

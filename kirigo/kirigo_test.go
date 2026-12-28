@@ -1,6 +1,8 @@
 package kirigo
 
 import (
+	"bytes"
+	"image"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -292,6 +294,38 @@ func TestSidebarLogoTitleAndToggles(t *testing.T) {
 	a.Sidebar.Toggle()
 	if a.Sidebar.Collapsed || told[len(told)-1] != false {
 		t.Errorf("Toggle: collapsed %v, told %v", a.Sidebar.Collapsed, told)
+	}
+}
+
+// TestSidebarLogoImage: the app's own icon, a bitmap in its colors, is a
+// logo too: the button that collapses the sidebar.
+func TestSidebarLogoImage(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	var buf bytes.Buffer
+	img := image.NewRGBA(image.Rect(0, 0, 4, 4))
+	for i := range img.Pix {
+		img.Pix[i] = 0xff
+	}
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	src, err := ui.DecodeImage(buf.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := testApp()
+	a.Sidebar = Sidebar{Collapsible: true, LogoImage: src}
+	if a.Sidebar.toggleAt() != ToggleLogo {
+		t.Fatalf("toggle at %v, want the logo", a.Sidebar.toggleAt())
+	}
+	tt := ui.NewTester(a.View, 1100, 600)
+	tt.Frame()
+	if err := tt.Click("Riduci la barra laterale"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.Sidebar.Collapsed {
+		t.Error("the icon did not collapse the sidebar")
 	}
 }
 

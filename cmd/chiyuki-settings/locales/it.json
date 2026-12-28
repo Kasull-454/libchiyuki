@@ -27,5 +27,17 @@
   "missing": "Il modulo non è installato: {plugin}",
   "openFailed": "Non è stato possibile aprire le impostazioni: {error}",
   "about": "Informazioni",
-  "aboutExplain": "Impostazioni delle app Chiyuki, dello stile delle applicazioni e della decorazione delle finestre."
+  "aboutExplain": "Impostazioni delle app Chiyuki, dello stile delle applicazioni e della decorazione delle finestre.",
+  "sectionChiyuki": "Chiyuki",
+  "sectionPlasma": "Plasma",
+  "sectionApp": "Quest'app",
+  "statusInUse": "In uso",
+  "statusNotInUse": "Non in uso",
+  "statusMissing": "Non installato",
+  "styleNow": "Stile: {name}",
+  "styleHere": "Lo stile kiriGO di questa finestra: {name}.",
+  "menuView": "Visualizza",
+  "menuHelp": "Aiuto",
+  "collapse": "Riduci la barra laterale",
+  "expand": "Allarga la barra laterale"
 }
