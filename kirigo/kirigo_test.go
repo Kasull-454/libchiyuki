@@ -520,3 +520,30 @@ func TestClosableSideView(t *testing.T) {
 		t.Errorf("English label %q", got)
 	}
 }
+
+func TestMenuAtStart(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	a := testApp()
+	a.Menu = mygo.NewMenu([]*mygo.MenuItem{{Label: "File"}})
+	a.Sidebar = Sidebar{Collapsible: true, ToggleAt: ToggleHeader}
+	at := func(tt *ui.Tester, label string) ui.Rect {
+		tt.Frame()
+		r, ok := tt.Find(label)
+		if !ok {
+			t.Fatalf("no %q (texts %v)", label, tt.Texts())
+		}
+		return r
+	}
+	tt := ui.NewTester(a.View, 1100, 600)
+	if r := at(tt, "Menu dell'applicazione"); r.X < 900 {
+		t.Errorf("without MenuAtStart the menu is at %v, want the end of the last page", r.X)
+	}
+	a.MenuAtStart = true
+	menu, toggle := at(tt, "Menu dell'applicazione"), at(tt, "Riduci la barra laterale")
+	if toggle.X > 60 {
+		t.Errorf("collapse button at %v, want the sidebar's top left", toggle.X)
+	}
+	if drawerW := float32(14 * 18); menu.X < drawerW || menu.X > drawerW+60 {
+		t.Errorf("menu at %v, want the first page's start, past the sidebar's %v", menu.X, drawerW)
+	}
+}

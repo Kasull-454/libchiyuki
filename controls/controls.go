@@ -120,6 +120,10 @@ type Bar struct {
 	// layout). By default it is left out: a right click on the title bar
 	// (TitleBar) opens KWin's window menu, as on KDE's title bars.
 	WindowMenuButton bool
+	// NoAppMenuButton leaves the application menu button ("N") out of the
+	// bar, where the app draws its own elsewhere, as kiriGO at the start of
+	// its pages (kirigo.App.MenuAtStart).
+	NoAppMenuButton bool
 }
 
 // prefs are the user's choices in chiyukiappsrc for this app. A field the app
@@ -284,6 +288,9 @@ func (b *Bar) layout() kde.Layout {
 	l = l.Filter(func(x kde.Button) bool {
 		if x == kde.Menu && !b.WindowMenuButton {
 			return false // a right click on the title bar opens it
+		}
+		if x == kde.AppMenu && b.NoAppMenuButton {
+			return false
 		}
 		return !p.Hides(x) && (Supported(x) || x == kde.AppMenu && b.AppMenu != nil)
 	})

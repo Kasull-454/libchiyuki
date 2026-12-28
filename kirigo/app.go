@@ -206,6 +206,13 @@ type App struct {
 	// header. Its shortcuts work while it is hidden. Set it before
 	// NewWindow, or call SetMenu.
 	Menu *mygo.Menu
+	// MenuAtStart puts the app's menu button, where the window is wide, at
+	// the start of the first page's header, the top left of the pages
+	// beside the sidebar, also where KWin's layout has it among the
+	// window's buttons ("N"); with Sidebar.ToggleAt ToggleHeader the
+	// sidebar's top left has the collapse button. Where the window is
+	// narrow it stays where it is without.
+	MenuAtStart bool
 	// Window is the window, once NewWindow made it (or the app set it).
 	Window *mygo.Window
 	// Style is how the app draws its widgets; nil is the user's choice
@@ -231,6 +238,8 @@ type App struct {
 	Frame, Overlay func(c *ui.Context)
 
 	drawerOpen bool
+	// firstShown is the first page the row shows, this frame.
+	firstShown int
 	// resizing is the page whose handle the pointer drags.
 	resizing *Page
 	bar      controls.Bar
@@ -380,6 +389,9 @@ func (a *App) View(c *ui.Context) {
 		drawerW = a.collapsedWidth(u)
 	}
 	hasDrawer := len(a.Drawer) > 0
+	// Where the window is wide, the app's menu leaves the window's buttons
+	// for the start of the pages: the sidebar's top left keeps its own.
+	a.bar.NoAppMenuButton = a.MenuAtStart && wide
 	if wide {
 		a.drawerOpen = false
 	}
@@ -406,6 +418,7 @@ func (a *App) View(c *ui.Context) {
 		}
 		lay := rowLayout(pages, wide, avail, colW, u.GridUnit)
 		first := max(0, len(pages)-lay.n)
+		a.firstShown = first
 		for i := first; i < len(pages); i++ {
 			last := i == len(pages)-1
 			width := colW
@@ -496,6 +509,10 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 					a.drawerOpen = !a.drawerOpen
 				}
 			}
+			atStart := a.MenuAtStart && wide
+			if atStart && i == a.firstShown {
+				a.appMenuButton(c, p, st, u)
+			}
 			a.actions(c, p, st, u, pg, pg.Leading, "lead")
 			if right && !wide && a.HeaderCenter != nil {
 				ui.Row(c).Grow(1).Shrink(1).MinWidth(0).AlignItems(ui.Center).Children(func() { a.HeaderCenter(c) })
@@ -512,11 +529,8 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 					}
 				}
 			}
-			if right && a.Menu != nil && !a.bar.Shows(kde.AppMenu) {
-				if e := a.iconButton(c, p, st, u, "application-menu", "Menu dell'applicazione"); e.Clicked() && a.Window != nil {
-					r := e.Bounds()
-					go controls.OpenAppMenu(a.Window, a.Menu, a.bar.KDEMenu, r.X, r.Y+r.H)
-				}
+			if right && !atStart {
+				a.appMenuButton(c, p, st, u)
 			}
 		})
 		cw := width
@@ -538,6 +552,18 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 			}
 		})
 	})
+}
+
+// appMenuButton is the app's menu button in a page's header, where the
+// window's buttons have none.
+func (a *App) appMenuButton(c *ui.Context, p Palette, st Style, u Units) {
+	if a.Menu == nil || a.bar.Shows(kde.AppMenu) {
+		return
+	}
+	if e := a.iconButton(c.Key("kirigo-app-menu"), p, st, u, "application-menu", "Menu dell'applicazione"); e.Clicked() && a.Window != nil {
+		r := e.Bounds()
+		go controls.OpenAppMenu(a.Window, a.Menu, a.bar.KDEMenu, r.X, r.Y+r.H)
+	}
 }
 
 // actions draws a page's header buttons: kind tells Leading ("lead") and

@@ -306,7 +306,11 @@ Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove voglio
   dell'applicazione dell'intestazione (`N` nella disposizione di KWin, che apre il menu standard di
   KDE) e, dove la disposizione non ha
   quel pulsante, in un pulsante menu nell'intestazione dell'ultima pagina. Le scorciatoie funzionano
-  anche con il menu nascosto.
+  anche con il menu nascosto. Con `App.MenuAtStart`, a finestra larga, il pulsante del menu sta
+  all'inizio dell'intestazione della prima pagina, in alto a sinistra accanto alla barra laterale,
+  anche se la disposizione di KWin ha la `N` (che `Bar.NoAppMenuButton` toglie dai pulsanti della
+  finestra); con `Sidebar.ToggleAt: ToggleHeader` in alto a sinistra della barra laterale resta il
+  pulsante che la riduce.
 - Componenti: `Card`, `Heading`, `InlineMessage`, `PlaceholderMessage`, `FormLayout` (etichette a
   destra accanto ai campi da larga, sopra da stretta), `Units`.
 
@@ -495,6 +499,8 @@ del menu apre quello di MyGO.
 - kiriGO: `Page.Width` e `MinWidth`, la larghezza dell'ultima pagina con la colonna prima che prende il
   resto; `Page.Resizable` e `OnResize`, la maniglia per ridimensionarla.
 - kiriGO: `Page.Closable`, `OnClose` e `CloseLabel`, il pulsante «Chiudi vista laterale».
+- kiriGO: `App.MenuAtStart`, il menu dell'app in alto a sinistra delle pagine; in `controls`
+  `Bar.NoAppMenuButton`, la barra senza la `N`.
 
 ### v0.5.3
 
