@@ -21,7 +21,8 @@ type Action struct {
 	// Icon is a freedesktop icon name (as "document-save"), from the icon
 	// theme; "" or a name the theme lacks shows the text alone.
 	Icon string
-	// Checked marks the drawer's entry of what the app shows.
+	// Checked marks the drawer's entry of what the app shows, and a
+	// header button that is on.
 	Checked bool
 	// Do runs when the action is triggered.
 	Do func()
@@ -50,6 +51,9 @@ type Action struct {
 type Page struct {
 	Title   string
 	Actions []Action
+	// Leading are actions before the title, after the back or menu
+	// button: a tool of the page itself, as a toggle for its toolbar.
+	Leading []Action
 	// Content builds the page's content, in a column that scrolls.
 	Content func(c *ui.Context, p *PageContext)
 	// Key tells pages apart where titles repeat; "" is the title.
@@ -425,30 +429,14 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 					a.drawerOpen = !a.drawerOpen
 				}
 			}
+			a.actions(c, p, st, u, pg, pg.Leading, "lead")
 			if right && !wide && a.HeaderCenter != nil {
 				ui.Row(c).Grow(1).Shrink(1).MinWidth(0).AlignItems(ui.Center).Children(func() { a.HeaderCenter(c) })
 			} else {
 				ui.Text(c, pg.Title).FontSize(15).Bold().TextColor(p.HeaderText).Grow(1).Shrink(1).Ellipsis("…").
 					Padding(0, 0, 0, u.SmallSpacing)
 			}
-			for k, act := range pg.Actions {
-				ac := c.Key("kirigo-action-" + pg.key() + "-" + itoa(k))
-				var e ui.Element
-				if act.SVG != nil || Icon(act.Icon, u.IconSmall) != nil {
-					e = a.actionButton(ac, p, st, u, act)
-				} else {
-					e = ui.Button(ac, act.Text)
-				}
-				switch {
-				case act.Menu != nil && act.Do == nil:
-					e.PopoverMenuButton(act.Menu)
-				case act.Menu != nil:
-					e.PopoverMenu(act.Menu)
-				}
-				if act.Do != nil && e.Clicked() {
-					act.Do()
-				}
-			}
+			a.actions(c, p, st, u, pg, pg.Actions, "action")
 			if right && a.Menu != nil && !a.bar.Shows(kde.AppMenu) {
 				if e := a.iconButton(c, p, st, u, "application-menu", "Menu dell'applicazione"); e.Clicked() && a.Window != nil {
 					r := e.Bounds()
@@ -475,6 +463,32 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 			}
 		})
 	})
+}
+
+// actions draws a page's header buttons: kind tells Leading ("lead") and
+// Actions ("action") apart in their keys.
+func (a *App) actions(c *ui.Context, p Palette, st Style, u Units, pg *Page, acts []Action, kind string) {
+	for k, act := range acts {
+		ac := c.Key("kirigo-" + kind + "-" + pg.key() + "-" + itoa(k))
+		var e ui.Element
+		if act.SVG != nil || Icon(act.Icon, u.IconSmall) != nil {
+			e = a.actionButton(ac, p, st, u, act)
+		} else {
+			e = ui.Button(ac, act.Text)
+		}
+		if act.Checked { // a toggle that is on, as a toolbar shown
+			st.Pressed.paint(e, st.hover(p))
+		}
+		switch {
+		case act.Menu != nil && act.Do == nil:
+			e.PopoverMenuButton(act.Menu)
+		case act.Menu != nil:
+			e.PopoverMenu(act.Menu)
+		}
+		if act.Do != nil && e.Clicked() {
+			act.Do()
+		}
+	}
 }
 
 // actionButton is iconButton for an action: its SVG, else its icon.
