@@ -172,3 +172,38 @@ func TestSetSchemeFromGoroutines(t *testing.T) {
 		<-done
 	}
 }
+
+func TestTransparencyPrecedence(t *testing.T) {
+	config, _ := isolate(t)
+	kde.SetTransparency(kde.TransparencyUnset)
+	t.Cleanup(func() { kde.SetTransparency(kde.TransparencyUnset) })
+	write := func(body string) {
+		if err := os.WriteFile(filepath.Join(config, kde.PrefsFile), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		kde.Refresh()
+	}
+	is := func(what string, want kde.Transparency, from string) {
+		t.Helper()
+		if s := kde.Current(); s.Transparency != want || s.TransparencyFrom != from {
+			t.Errorf("%s: %v from %s, want %v from %s", what, s.Transparency, s.TransparencyFrom, want, from)
+		}
+	}
+	is("nothing chosen", kde.TransparencySystem, kde.FromSystem)
+	write("[General]\nTransparency=opaque\n\n[App][org.example.glass]\nTransparency=system\n")
+	is("[General]", kde.TransparencyOpaque, kde.FromPrefs)
+	kde.SetAppID("org.example.glass")
+	is("[App][id] over [General]", kde.TransparencySystem, kde.FromPrefs)
+	kde.SetTransparency(kde.TransparencyOpaque)
+	is("the app's over the user's", kde.TransparencyOpaque, kde.FromApp)
+	kde.SetTransparency(kde.TransparencyUnset)
+	is("unset: the user's again", kde.TransparencySystem, kde.FromPrefs)
+	write("[General]\nTransparency=glassy\n")
+	is("a value it does not know", kde.TransparencySystem, kde.FromSystem)
+	if p := kde.Current().Prefs("x"); p.Transparency != "" {
+		t.Errorf("unknown value kept: %q", p.Transparency)
+	}
+	if tr, ok := kde.ParseTransparency("Opaque"); !ok || tr != kde.TransparencyOpaque || tr.String() != "opaque" {
+		t.Errorf("ParseTransparency: %v %v", tr, ok)
+	}
+}

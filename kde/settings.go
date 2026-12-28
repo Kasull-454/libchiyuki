@@ -35,6 +35,12 @@ type Settings struct {
 	// or FromPlasma.
 	Scheme     Scheme
 	SchemeFrom string
+	// Transparency is how see-through kiriGO windows are: the app's
+	// (SetTransparency), the user's for Chiyuki apps (chiyukiappsrc
+	// Transparency), else the system's. TransparencyFrom tells which:
+	// FromApp, FromPrefs or FromSystem.
+	Transparency     Transparency
+	TransparencyFrom string
 	// RecolorThemeIcons tells whether the window buttons draw the icon
 	// theme's icons in the text's color (true) or in their own colors.
 	// Under the MyGOterial KWin decoration it is its "Colour all theme
@@ -81,6 +87,7 @@ func Read() Settings {
 		readPlasma(&s)
 	}
 	applyScheme(&s)
+	applyTransparency(&s)
 	return s
 }
 
@@ -193,7 +200,7 @@ func Refresh() {
 func (s Settings) Equal(o Settings) bool {
 	return s.Plasma == o.Plasma && s.Layout.String() == o.Layout.String() &&
 		s.Accent == o.Accent && s.HasAccent == o.HasAccent && s.ColorScheme == o.ColorScheme &&
-		s.IconTheme == o.IconTheme && s.WidgetStyle == o.WidgetStyle && s.Darkly == o.Darkly && s.BreezeNG == o.BreezeNG && s.Scheme == o.Scheme && s.SchemeFrom == o.SchemeFrom && s.RecolorThemeIcons == o.RecolorThemeIcons &&
+		s.IconTheme == o.IconTheme && s.WidgetStyle == o.WidgetStyle && s.Darkly == o.Darkly && s.BreezeNG == o.BreezeNG && s.Scheme == o.Scheme && s.SchemeFrom == o.SchemeFrom && s.Transparency == o.Transparency && s.TransparencyFrom == o.TransparencyFrom && s.RecolorThemeIcons == o.RecolorThemeIcons &&
 		reflect.DeepEqual(s.prefs, o.prefs)
 }
 

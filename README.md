@@ -391,6 +391,35 @@ successi, avvisi e link i suoi rosso, verde, giallo e blu. Ogni testo è control
 `kde.ParseScheme(data)` legge un file `.colors` (i gruppi `Colors:*` di `kdeglobals`), per uno
 schema che un'app incorpora; `kde.Contrast(a, b)` è il contrasto WCAG di due colori.
 
+## Trasparenza delle finestre
+
+Le finestre kiriGO sono traslucide dove lo stile lo è (Aurora, Darkly e Breeze NG con le loro
+opacità), con la sfocatura di KWin dietro. La trasparenza si sceglie a parte dallo stile, che tiene
+le sue forme: "di sistema" (come prima) o "opaca". In ordine, vince:
+
+1. quella scelta dall'app, con `kde.SetTransparency(kde.TransparencyOpaque)` (dalle sue
+   impostazioni); `kde.TransparencyUnset` torna alla scelta dell'utente;
+2. quella scelta dall'utente per l'app in `chiyukiappsrc`, `[App][id]` `Transparency=`;
+3. quella per tutte le app Chiyuki, `[General]` `Transparency=`;
+4. quella del sistema, cioè dello stile.
+
+```ini
+[General]
+Transparency=opaque
+```
+
+I valori sono `system` e `opaque`. Opaca: tutte le superfici sono piene (opacità 1), le luci dello
+stile sono spente e la finestra non chiede la sfocatura a KWin, dal frame dopo. Una finestra che
+nasce con la scelta già opaca nasce opaca. Su Windows, dove Aurora non ha sfocatura e le superfici
+restavano almeno al 90%, Opaca le fa piene.
+
+Tornando a "di sistema", una finestra nata opaca resta opaca fino al prossimo avvio: la sua
+superficie non ha trasparenza da ridare (GTK la sceglie quando crea la finestra).
+`kirigo.App.NeedsRestartForTransparency()` lo dice, perché l'app scriva "vale dal prossimo avvio".
+`kde.Current().Transparency` è quella in uso, `TransparencyFrom` da dove viene (`kde.FromApp`,
+`kde.FromPrefs`, `kde.FromSystem`). Il tipo `kde.Transparency` lascia posto a una terza scelta più
+avanti, un'opacità a piacere.
+
 ## Usarla in un'app
 
 ```sh
@@ -417,6 +446,13 @@ mano. Il menu globale ha bisogno del modulo appmenu di kded (`plasma-workspace`)
 del menu apre quello di MyGO.
 
 ## Note di versione
+
+### v0.5.2
+
+- Trasparenza delle finestre kiriGO, a parte dallo stile: `kde.SetTransparency` per quella scelta
+  dall'app, `Transparency=` in `chiyukiappsrc` per quella scelta dall'utente (per tutte le app o per
+  una), `kde.Settings.Transparency` e `TransparencyFrom`, `kde.Prefs.Transparency`,
+  `kde.ParseTransparency`; in kiriGO `Style.Opaque` e `App.NeedsRestartForTransparency`.
 
 ### v0.5.1
 

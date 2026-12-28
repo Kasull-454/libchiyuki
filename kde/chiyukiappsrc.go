@@ -22,6 +22,7 @@ const PrefsFile = "chiyukiappsrc"
 //	HiddenButtons=FS
 //	GlobalMenu=false
 //	ColorScheme=nord
+//	Transparency=opaque
 //
 //	[App][org.example.app]
 //	HiddenButtons=
@@ -49,11 +50,15 @@ type Prefs struct {
 	// scheme's ID ("nord"), an installed KDE scheme ("BreezeDark"), the
 	// path of a .colors file, or "plasma" for Plasma's (LookupScheme).
 	ColorScheme string
+	// Transparency is how see-through kiriGO windows are: "system" or
+	// "opaque" (ParseTransparency); "" is no choice.
+	Transparency string
 }
 
 // prefsLayer is one group of chiyukiappsrc: nil is a key it does not set.
 type prefsLayer struct {
 	style, scale, icons, themeColors *string
+	transparency                     *string
 	colorScheme                      *string // as written: KDE names keep their case
 	left, right, hidden              *[]Button
 	globalMenu                       *bool
@@ -107,6 +112,7 @@ func readLayer(c *Config, g string) prefsLayer {
 	l.scale = word("Scale")
 	l.icons = word("Icons", "theme", "chiyuki")
 	l.themeColors = word("ThemeColors", "decoration", "recolor", "own")
+	l.transparency = word("Transparency", "system", "opaque")
 	l.left, l.right = buttons("ButtonsOnLeft"), buttons("ButtonsOnRight")
 	l.hidden = buttons("HiddenButtons")
 	if v, ok := c.Get(g, "ColorScheme"); ok {
@@ -155,6 +161,9 @@ func (l prefsLayer) over(o prefsLayer) prefsLayer {
 	if o.colorScheme != nil {
 		l.colorScheme = o.colorScheme
 	}
+	if o.transparency != nil {
+		l.transparency = o.transparency
+	}
 	return l
 }
 
@@ -194,6 +203,9 @@ func (s Settings) Prefs(app string) Prefs {
 	p.NoGlobalMenu = l.globalMenu != nil && !*l.globalMenu
 	if l.colorScheme != nil {
 		p.ColorScheme = *l.colorScheme
+	}
+	if l.transparency != nil {
+		p.Transparency = *l.transparency
 	}
 	return p
 }

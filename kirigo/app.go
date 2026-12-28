@@ -242,16 +242,10 @@ func (a *App) units() Units {
 func (a *App) Palette() Palette { return plasma.Current() }
 
 // CurrentStyle is how the app draws its widgets now: Style, or the
-// user's choice.
+// user's choice, with the transparency chosen (kde.Settings.Transparency):
+// opaque, every surface full and no lights (Style.Opaque).
 func (a *App) CurrentStyle() Style {
-	if a.Style != nil {
-		return *a.Style
-	}
-	id := a.AppID
-	if id == "" {
-		id = mygo.App.Name()
-	}
-	return StyleFor(kde.Current(), id)
+	return withTransparency(a.rawStyle(), kde.Current().Transparency)
 }
 
 // styledTheme is the color scheme's MyGO theme in style st, made again
@@ -284,6 +278,7 @@ func (a *App) opacity(op float32) float32 {
 func (a *App) View(c *ui.Context) {
 	p := a.Palette()
 	st := a.CurrentStyle()
+	a.syncBlur()
 	c.SetTheme(a.styledTheme(st))
 	u := a.units()
 	c.Root().Background(ui.Transparent)

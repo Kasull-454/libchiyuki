@@ -294,3 +294,48 @@ func TestSidebarLogoTitleAndToggles(t *testing.T) {
 		t.Errorf("Toggle: collapsed %v, told %v", a.Sidebar.Collapsed, told)
 	}
 }
+
+// TestOpaqueTransparency: the transparency chosen apart from the style
+// fills every surface and puts out the lights, at the next frame, and
+// gives them back.
+func TestOpaqueTransparency(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	defer kde.SetTransparency(kde.TransparencyUnset)
+	a := testApp()
+	st := Aurora(kde.Current())
+	if !st.Translucent() || st.Lights == ([2]Light{}) {
+		t.Fatal("Aurora is not translucent with lights here")
+	}
+	a.Style, a.seeThrough = &st, true
+	tt := ui.NewTester(a.View, 900, 500)
+	tt.Frame()
+	if a.Opacity() >= 1 {
+		t.Fatalf("system: opacity %v, want the style's", a.Opacity())
+	}
+
+	kde.SetTransparency(kde.TransparencyOpaque)
+	tt.Frame()
+	cur := a.CurrentStyle()
+	if a.Opacity() != 1 || a.opacity(cur.DrawerOpacity) != 1 || a.opacity(cur.HeaderOpacity) != 1 {
+		t.Errorf("opaque: opacity %v, drawer %v, header %v", a.Opacity(), a.opacity(cur.DrawerOpacity), a.opacity(cur.HeaderOpacity))
+	}
+	if cur.Lights != ([2]Light{}) {
+		t.Error("opaque: the lights are on")
+	}
+	// NewWindow makes a translucent window where the current style is.
+	if cur.Translucent() {
+		t.Error("opaque at the start would make a translucent window")
+	}
+	if cur.FrameRadius != st.FrameRadius || cur.Name != st.Name {
+		t.Error("opaque changed more than the transparency")
+	}
+
+	kde.SetTransparency(kde.TransparencyUnset)
+	tt.Frame()
+	if a.Opacity() >= 1 || a.CurrentStyle().Lights == ([2]Light{}) {
+		t.Error("back to the system's: still opaque")
+	}
+	if a.NeedsRestartForTransparency() {
+		t.Error("restart asked with no window")
+	}
+}

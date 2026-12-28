@@ -33,7 +33,10 @@ type Style struct {
 	// DrawerOpacity, ViewOpacity and HeaderOpacity are the opacity of the
 	// drawer's, the pages' and their headers' backgrounds: 1 is opaque.
 	// Below 1 the window is translucent and KWin blurs behind it (package
-	// glass); a window made while the style was opaque stays opaque.
+	// glass); a window made while the style was opaque stays opaque, until
+	// the app starts again (App.NeedsRestartForTransparency). The
+	// transparency chosen apart from the style (kde.SetTransparency,
+	// chiyukiappsrc Transparency=opaque) makes them all 1.
 	DrawerOpacity, ViewOpacity, HeaderOpacity float32
 	// WindowRadius rounds a translucent window's corners.
 	WindowRadius float32
