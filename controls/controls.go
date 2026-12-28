@@ -11,6 +11,7 @@ import (
 	"context"
 	"math"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -395,7 +396,7 @@ func (b *Bar) group(c *ui.Context, side string, buttons []kde.Button, left bool)
 	}
 	row.Children(func() {
 		for i, x := range buttons {
-			b.button(c.Key(side+"-"+string(rune(x))+"-"+itoa(i)), x, labels)
+			b.button(c.Key(side+"-"+string(rune(x))+"-"+strconv.Itoa(i)), x, labels)
 		}
 	})
 }
@@ -565,13 +566,6 @@ func pick(on bool, yes, no string) string {
 		return yes
 	}
 	return no
-}
-
-func itoa(i int) string {
-	if i < 10 {
-		return string(rune('0' + i))
-	}
-	return itoa(i/10) + string(rune('0'+i%10))
 }
 
 // Labels are the buttons' tooltips.

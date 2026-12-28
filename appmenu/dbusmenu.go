@@ -1,6 +1,7 @@
 package appmenu
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/godbus/dbus/v5"
@@ -411,4 +412,4 @@ func contains(items []*mygo.MenuItem, it *mygo.MenuItem) bool {
 
 type errUnknown int32
 
-func (e errUnknown) Error() string { return "no menu item " + itoa(int(e)) }
+func (e errUnknown) Error() string { return "no menu item " + strconv.Itoa(int(e)) }

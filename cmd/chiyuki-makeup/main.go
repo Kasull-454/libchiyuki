@@ -1,20 +1,33 @@
-// Command kirigo-cfg, kiriGO-cfg, is a dummy of the editor of chiyukiappsrc,
-// the choices the libchiyuki apps share: it reads the file, lets the user
-// change [General] and each app's group, shows where each value comes
-// from, previews it, and shows the file it would write. It writes
-// nothing: the changes stay in memory.
+// Command chiyuki-makeup, Chiyuki MakeUp (it was kiriGO-cfg), is the
+// editor of chiyukiappsrc, the choices the libchiyuki apps share: it reads
+// the file, lets the user change [General] and each app's group, shows
+// where each value comes from, previews it, and shows the file. The
+// Transparency writes to the file at once (kde.WritePref); the other
+// choices, for now, stay in memory.
 package main
 
 import (
+	_ "embed"
 	"log"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 
 	"github.com/Kasull-454/libchiyuki/kirigo"
 )
 
 // AppID names the app: its group in chiyukiappsrc, too.
-const AppID = "kirigo-cfg"
+const AppID = "chiyuki-makeup"
+
+// name is the app's name, as the menu shows it.
+const name = "Chiyuki MakeUp"
+
+// icon is the window's icon. Its source is Chiyuki Look & Feel's
+// icons/chiyuki-makeup: the sliders of Plasma's System Settings, styled,
+// with a sparkle.
+//
+//go:embed icons/chiyuki-makeup-256.png
+var icon []byte
 
 type cfg struct {
 	app   kirigo.App
@@ -27,8 +40,14 @@ type cfg struct {
 func newCfg() *cfg {
 	s := &cfg{st: load()}
 	s.saved = s.st.ini()
-	s.app.Title = "kiriGO-cfg"
+	s.app.Title = name
 	s.app.AppID = AppID
+	// The app's icon at the top of the sidebar, left of its name: the
+	// button that collapses it to its icons and expands it again.
+	s.app.Sidebar = kirigo.Sidebar{Collapsible: true, KeepButtons: true}
+	if img, err := ui.DecodeImage(icon); err == nil {
+		s.app.Sidebar.LogoImage, s.app.Sidebar.LogoSize = img, 24
+	}
 	s.show(general)
 	return s
 }
@@ -71,9 +90,12 @@ func main() {
 	s := newCfg()
 	mygo.App.WhenReady(func() {
 		s.app.Menu = mygo.NewMenu([]*mygo.MenuItem{
-			{Label: "kiriGO-cfg", Submenu: []*mygo.MenuItem{{Role: mygo.RoleQuit}}},
+			{Label: name, Submenu: []*mygo.MenuItem{{Role: mygo.RoleQuit}}},
 		})
-		s.app.NewWindow(mygo.WindowOptions{Width: 1000, Height: 640})
+		w := s.app.NewWindow(mygo.WindowOptions{Width: 1000, Height: 640})
+		if err := w.SetIcon(icon); err != nil {
+			log.Print(err)
+		}
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)

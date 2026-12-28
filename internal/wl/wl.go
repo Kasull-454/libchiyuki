@@ -6,8 +6,9 @@
 // 1.20). Each display gets its own event queue, so that the toolkit's
 // dispatching (GTK's) never sees this package's objects.
 //
-// Only requests are supported, and the registry's events: enough for
-// protocols that set state on a surface, as KDE's appmenu.
+// Requests are supported, and events through listeners the caller makes
+// (purego.NewCallback): enough for protocols that set state on a surface,
+// as KDE's appmenu and the blur protocols.
 package wl
 
 import (
@@ -128,6 +129,15 @@ func (x *Interface) Ptr() uintptr { return uintptr(unsafe.Pointer(x.i)) }
 
 // SetRequests sets the interface's requests, in their order in the XML.
 func (x *Interface) SetRequests(ms ...Message) {
+	out := x.messages(ms)
+	x.i.methodCount = int32(len(out))
+	if len(out) > 0 {
+		x.i.methods = uintptr(unsafe.Pointer(&out[0]))
+	}
+}
+
+// messages lays ms out as struct wl_message[], kept alive.
+func (x *Interface) messages(ms []Message) []message {
 	out := make([]message, len(ms))
 	for k, m := range ms {
 		types := make([]uintptr, max(len(m.Types), 1))
@@ -136,11 +146,30 @@ func (x *Interface) SetRequests(ms ...Message) {
 		out[k] = message{cstr(m.Name), cstr(m.Signature), uintptr(unsafe.Pointer(&types[0]))}
 	}
 	lib.keep = append(lib.keep, out)
-	x.i.methodCount = int32(len(out))
+	return out
+}
+
+// SetEvents sets the interface's events, in their order in the XML.
+func (x *Interface) SetEvents(ms ...Message) {
+	out := x.messages(ms)
+	x.i.eventCount = int32(len(out))
 	if len(out) > 0 {
-		x.i.methods = uintptr(unsafe.Pointer(&out[0]))
+		x.i.events = uintptr(unsafe.Pointer(&out[0]))
 	}
 }
+
+// AddListener sets proxy's listener: one callback (purego.NewCallback) per
+// event, in their order. The listener stays alive for the process.
+func AddListener(proxy uintptr, callbacks ...uintptr) {
+	l := append([]uintptr(nil), callbacks...)
+	lib.keep = append(lib.keep, l)
+	lib.addListener(proxy, uintptr(unsafe.Pointer(&l[0])), 0)
+}
+
+// Roundtrip sends the requests made and waits for the compositor to have
+// answered them, dispatching the events of this package's queue (on the
+// main thread, as GTK's display is).
+func (c *Client) Roundtrip() { lib.roundtripQ(c.Display, c.Queue) }
 
 // Marshal sends request opcode on proxy with args, each an argument as a
 // union wl_argument: integers and object pointers as they are, 0 for a

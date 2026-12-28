@@ -21,6 +21,7 @@
 package appmenu
 
 import (
+	"strconv"
 	"strings"
 	"sync"
 
@@ -81,7 +82,7 @@ func newMenu(conn *dbus.Conn, w *mygo.Window, menu *mygo.Menu, run func(func()))
 	lastPath.Unlock()
 	return &Menu{
 		win: w, menu: menu, conn: conn, run: run,
-		path:  dbus.ObjectPath("/MenuBar/" + itoa(n)),
+		path:  dbus.ObjectPath("/MenuBar/" + strconv.Itoa(n)),
 		ids:   map[*mygo.MenuItem]int32{},
 		items: map[int32]*mygo.MenuItem{},
 		next:  1, revision: 1,
@@ -259,13 +260,6 @@ func shortcut(acc string) [][]string {
 		}
 	}
 	return [][]string{keys}
-}
-
-func itoa(n int) string {
-	if n < 10 {
-		return string(rune('0' + n))
-	}
-	return itoa(n/10) + string(rune('0'+n%10))
 }
 
 // The menus ForWindow exported, by window.

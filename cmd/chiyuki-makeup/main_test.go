@@ -53,26 +53,58 @@ func TestModel(t *testing.T) {
 	}
 }
 
-func TestDummyWritesNothing(t *testing.T) {
+func TestMemoryKeysWriteNothing(t *testing.T) {
 	text := "[General]\nScale=m\n"
 	setup(t, text)
 	s := newCfg()
 	tt := ui.NewTester(s.app.View, 1100, 640)
 	tt.Frame()
 	texts := strings.Join(tt.Texts(), "|")
-	for _, want := range []string{"Tutte le app", "Aggiungi app…", "Stile", "Grandezza dei pulsanti", "Menu globale"} {
+	for _, want := range []string{"Tutte le app", "Aggiungi app…", "Stile", "Trasparenza", "In uso qui: Di sistema, dal sistema.", "Grandezza dei pulsanti", "Menu globale"} {
 		if !strings.Contains(texts, want) {
 			t.Errorf("no %q in %s", want, texts)
 		}
 	}
-	s.st.set(general, keyNamed("Scale"), nil)
+	s.change(general, keyNamed("Scale"), nil)
 	tt.Frame()
 	if !s.dirty() {
 		t.Error("a change is not dirty")
 	}
 	b, _ := os.ReadFile(filepath.Join(os.Getenv("XDG_CONFIG_HOME"), prefsFile))
 	if string(b) != text {
-		t.Errorf("the dummy wrote the file: %q", b)
+		t.Errorf("a key kept in memory wrote the file: %q", b)
+	}
+}
+
+// TestTransparencyWrites: the Transparency goes to the file at once, its
+// line alone, and holds for the app at the next frame.
+func TestTransparencyWrites(t *testing.T) {
+	text := "# scelte\n[General]\nScale=m\n\n[App][org.example.a]\nIcons=theme\n"
+	setup(t, text)
+	s := newCfg()
+	tt := ui.NewTester(s.app.View, 1100, 640)
+	tt.Frame()
+	opaque := "opaque"
+	s.change(general, keyNamed("Transparency"), &opaque)
+	system := "system"
+	s.change(appGroup("org.example.a"), keyNamed("Transparency"), &system)
+	tt.Frame()
+	path := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), prefsFile)
+	b, _ := os.ReadFile(path)
+	want := "# scelte\n[General]\nScale=m\nTransparency=opaque\n\n[App][org.example.a]\nIcons=theme\nTransparency=system\n"
+	if string(b) != want {
+		t.Errorf("file:\n%s\nwant:\n%s", b, want)
+	}
+	if s.dirty() {
+		t.Error("a key that wrote is still a change to save")
+	}
+	if !strings.Contains(strings.Join(tt.Texts(), "|"), "In uso qui: Opaca, dalle preferenze.") {
+		t.Errorf("the choice in use is not shown: %v", tt.Texts())
+	}
+	s.change(general, keyNamed("Transparency"), nil) // Eredita: the key goes
+	b, _ = os.ReadFile(path)
+	if strings.Contains(string(b), "[General]\nScale=m\nTransparency") {
+		t.Errorf("not removed: %q", b)
 	}
 }
 
@@ -93,7 +125,7 @@ func TestSnapshots(t *testing.T) {
 	tt := ui.NewTester(s.app.View, 1400, 680)
 	tt.Frame()
 	tt.Frame()
-	f, err := os.Create(filepath.Join(out, "kirigo-cfg.png"))
+	f, err := os.Create(filepath.Join(out, "chiyuki-makeup.png"))
 	if err != nil {
 		t.Fatal(err)
 	}

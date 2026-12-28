@@ -19,9 +19,9 @@ func (s *cfg) groupPage(group string) *kirigo.Page {
 			{Text: "Il file", Icon: "text-x-generic", Do: func() { s.app.Pages.PushAfter(pg, s.filePage()) }},
 		},
 		Content: func(c *ui.Context, pc *kirigo.PageContext) {
-			kirigo.InlineMessage(c, pc, kirigo.Information, "È una prova: le modifiche restano in memoria e "+prefsFile+" non cambia.")
+			kirigo.InlineMessage(c, pc, kirigo.Information, "La Trasparenza si salva subito in "+prefsFile+"; le altre voci, per ora, restano in memoria.")
 			if s.dirty() {
-				kirigo.InlineMessage(c, pc, kirigo.Warning, "Ci sono modifiche che il programma vero salverebbe: le vedi in «Il file».")
+				kirigo.InlineMessage(c, pc, kirigo.Warning, "Ci sono modifiche non ancora salvate: le vedi in «Il file».")
 			}
 			if s.note != "" {
 				kirigo.InlineMessage(c, pc, kirigo.Error, s.note)
@@ -33,7 +33,14 @@ func (s *cfg) groupPage(group string) *kirigo.Page {
 						section = k.section
 						f.Section(section)
 					}
-					f.Row(k.label, func() { s.field(c.Key(group+k.name), pc, group, k) })
+					f.Row(k.label, func() {
+						ui.Column(c).Gap(4).AlignItems(ui.Start).Children(func() {
+							s.field(c.Key(group+k.name), pc, group, k)
+							if k.name == "Transparency" {
+								s.transparencyNote(c, pc)
+							}
+						})
+					})
 				}
 			})
 		},
@@ -63,7 +70,7 @@ func (s *cfg) field(c *ui.Context, pc *kirigo.PageContext, group string, k key) 
 		ui.Select(c.Key("mode"), &sel, []string{inherit, custom}).MinWidth(180)
 		switch {
 		case sel == inherit && cur != nil:
-			s.st.set(group, k, nil)
+			s.change(group, k, nil)
 		case sel == custom && cur == nil:
 			v, _, _ := s.st.inherited(group, k)
 			s.st.set(group, k, &v)
@@ -90,7 +97,7 @@ func (s *cfg) field(c *ui.Context, pc *kirigo.PageContext, group string, k key) 
 		return
 	}
 	if sel == inherit {
-		s.st.set(group, k, nil)
+		s.change(group, k, nil)
 		return
 	}
 	for _, o := range k.options {
@@ -100,8 +107,52 @@ func (s *cfg) field(c *ui.Context, pc *kirigo.PageContext, group string, k key) 
 				return
 			}
 			v := o.value
-			s.st.set(group, k, &v)
+			s.change(group, k, &v)
 		}
+	}
+}
+
+// change sets k in group, or unsets it for nil; a key that writes goes to
+// the file at once, and holds for the open apps at their next look.
+func (s *cfg) change(group string, k key, v *string) {
+	if !k.writes {
+		s.st.set(group, k, v)
+		return
+	}
+	value := ""
+	if v != nil {
+		value = *v
+	}
+	if err := kde.WritePref(group, k.name, value); err != nil {
+		s.note = "Non riesco a scrivere " + prefsFile + ": " + err.Error()
+		return
+	}
+	s.st.set(group, k, v)
+	s.saved = load().ini() // what the file has now
+}
+
+// fromLabel says where a choice in use comes from.
+func fromLabel(from string) string {
+	switch from {
+	case kde.FromApp:
+		return "dall'app"
+	case kde.FromPrefs:
+		return "dalle preferenze"
+	}
+	return "dal sistema"
+}
+
+// transparencyNote is the transparency in use here, where it comes from,
+// and whether it waits for the next start.
+func (s *cfg) transparencyNote(c *ui.Context, pc *kirigo.PageContext) {
+	ks := kde.Current()
+	in := "Di sistema"
+	if ks.Transparency == kde.TransparencyOpaque {
+		in = "Opaca"
+	}
+	ui.Text(c, "In uso qui: "+in+", "+fromLabel(ks.TransparencyFrom)+".").FontSize(12).TextColor(pc.Palette.MutedText)
+	if s.app.NeedsRestartForTransparency() {
+		ui.Text(c, "Vale dal prossimo avvio: una finestra nata opaca resta opaca.").FontSize(12).TextColor(pc.Palette.Neutral)
 	}
 }
 
@@ -187,7 +238,7 @@ func (s *cfg) filePage() *kirigo.Page {
 		Title: "Il file",
 		Key:   "file",
 		Content: func(c *ui.Context, pc *kirigo.PageContext) {
-			ui.Text(c, "Quello che il programma vero scriverebbe in ~/.config/"+prefsFile+". Cambierebbe solo le righe toccate, tenendo commenti e chiavi che non conosce.").
+			ui.Text(c, "Le scelte come stanno in ~/.config/"+prefsFile+": la Trasparenza è già salvata, cambiando solo la sua riga e tenendo commenti e chiavi che non conosce; le altre voci, per ora, restano in memoria.").
 				TextColor(pc.Palette.MutedText)
 			kirigo.Card(c, pc, func() {
 				ui.Text(c, s.st.ini()).Font("monospace").TextColor(pc.Palette.ViewText)

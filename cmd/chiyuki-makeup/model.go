@@ -28,6 +28,9 @@ type key struct {
 	options []option
 	// soon are values kiriGO does not have yet: shown, not usable.
 	soon map[string]bool
+	// writes saves the key in the file at once (kde.WritePref); the other
+	// keys stay in memory, for now.
+	writes bool
 }
 
 // letters reports whether the key takes KWin's button letters.
@@ -65,6 +68,8 @@ func styleOptions() []option {
 // keys are the choices, in the order of the page and of the file.
 var keys = []key{
 	{name: "Style", label: "Stile", section: "Aspetto", options: styleOptions(), soon: map[string]bool{"chiyuki": true}},
+	{name: "Transparency", label: "Trasparenza", section: "Aspetto", writes: true, options: []option{
+		{"system", "Di sistema"}, {"opaque", "Opaca"}}},
 	{name: "Scale", label: "Grandezza dei pulsanti", section: "Aspetto", options: []option{
 		{"s", "Piccoli"}, {"m", "Medi"}, {"l", "Grandi"}, {"xl", "Molto grandi"}}},
 	{name: "Icons", label: "Icone", section: "Icone", options: []option{
@@ -78,9 +83,10 @@ var keys = []key{
 		{"true", "Sì"}, {"false", "No"}}},
 }
 
-// state is chiyukiappsrc as the dummy edits it, in memory: per group, per key,
-// the value, nil where the key is not set (inherited). An empty value is
-// set: "HiddenButtons=" hides nothing.
+// state is chiyukiappsrc as the app edits it: per group, per key, the
+// value, nil where the key is not set (inherited). An empty value is set:
+// "HiddenButtons=" hides nothing. The keys that write (key.writes) are in
+// the file too; the others only here, for now.
 type state struct {
 	groups map[string]map[string]*string
 	apps   []string

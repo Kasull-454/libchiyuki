@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Chiyuki MakeUp
+Name[it]=Chiyuki MakeUp
+GenericName=Look of the Chiyuki apps
+GenericName[it]=Aspetto delle app Chiyuki
+Comment=Style, transparency, icons and window buttons of the libchiyuki apps
+Comment[it]=Stile, trasparenza, icone e pulsanti della finestra delle app libchiyuki
+Exec=chiyuki-makeup
+Icon=chiyuki-makeup
+Categories=Settings;DesktopSettings;
+Keywords=chiyuki;makeup;style;transparency;theme;
+Keywords[it]=chiyuki;makeup;stile;trasparenza;tema;
+StartupWMClass=chiyuki-makeup

@@ -231,8 +231,8 @@ il menu una volta per finestra.
 menu standard di KDE (Qt, stile di Plasma), mostrato dal modulo appmenu di kded
 (`org.kde.kappmenu.showMenu`), con l'angolo in alto a sinistra in (x, y) nella finestra. Su Wayland
 un'app non sa dov'è sullo schermo: lo chiede a KWin con un piccolo script (`org.kde.kwin.Scripting`)
-che risponde via D-Bus. Il pulsante `N` di `controls` lo usa se gli si dà il menu esportato
-(`Bar.KDEMenu = m`); dove non funziona (fuori da Plasma) apre il menu di MyGO.
+che risponde via D-Bus. Il pulsante `N` di `controls` lo usa da sé per il menu di `Bar.AppMenu`,
+esportato con `appmenu.ForWindow`; dove non funziona (fuori da Plasma) apre il menu di MyGO.
 
 Si vedono le voci con `Click` o un sottomenu, e dei ruoli senza `Click` quelli che il pacchetto sa
 fare da sé: esci, chiudi, riduci a icona, schermo intero (i ruoli di modifica agiscono sulle pagine
@@ -304,21 +304,31 @@ Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove voglio
 go run ./examples/kirigo    # demo: gemme, impostazioni, informazioni, con un menu File/Visualizza/Aiuto
 ```
 
-## kiriGO-cfg (`cmd/kirigo-cfg`, prova)
+## Chiyuki MakeUp (`cmd/chiyuki-makeup`, era kiriGO-cfg)
 
-Il dummy dell'editor delle preferenze comuni: legge `chiyukiappsrc` e mostra nel cassetto «Tutte le app»
-(`[General]`), un'app per ogni gruppo e «Aggiungi app…». Ogni pagina ha le scelte divise per sezione
-(Aspetto, Icone, Pulsanti della finestra, Menu): la prima voce di ognuna è quello che si eredita e da
-dove («Eredita: Darkly (da Tutte le app)», «Come in KDE»). Per i pulsanti si scelgono «Personalizzati»
-e si scrivono le lettere di KWin, controllate. «Anteprima» mostra una scheda nello stile scelto e una
-barra del titolo con i pulsanti; «Il file» mostra quello che verrebbe scritto.
+L'editor delle preferenze comuni delle app libchiyuki (`chiyukiappsrc`): mostra nel cassetto «Tutte le
+app» (`[General]`), un'app per ogni gruppo e «Aggiungi app…». Ogni pagina ha le scelte divise per
+sezione (Aspetto, Icone, Pulsanti della finestra, Menu): la prima voce di ognuna è quello che si
+eredita e da dove («Eredita: Darkly (da Tutte le app)», «Come in KDE»). Per i pulsanti si scelgono
+«Personalizzati» e si scrivono le lettere di KWin, controllate. «Anteprima» mostra una scheda nello
+stile scelto e una barra del titolo con i pulsanti; «Il file» mostra le scelte come stanno nel file.
 
-**Non scrive niente**: le modifiche restano in memoria. Gli stili disponibili vengono da
-`kirigo.Styles`; Chiyuki compare come «in arrivo» finché kiriGO non lo ha. Il nome del file è `kde.PrefsFile`.
+**La Trasparenza si salva subito** (`Transparency=system|opaque`, o nessuna chiave per «Eredita»), con
+`kde.WritePref`: le app aperte la seguono al loro frame dopo. Sotto la voce dice quella in uso in
+Chiyuki MakeUp e da dove viene, e «vale dal prossimo avvio» dove una finestra nata opaca deve tornare
+traslucida. Le altre voci, per ora, restano in memoria. Gli stili disponibili vengono da
+`kirigo.Styles`; Chiyuki compare come «in arrivo» finché kiriGO non lo ha. Il suo AppID, e quindi il
+suo gruppo in `chiyukiappsrc`, è `chiyuki-makeup`.
 
 ```sh
-go run ./cmd/kirigo-cfg
+go run ./cmd/chiyuki-makeup
+cmd/chiyuki-makeup/install.sh             # programma, menu e icona in ~/.local
+cmd/chiyuki-makeup/install.sh --uninstall
 ```
+
+L'icona (i cursori di Impostazioni di sistema, stilizzati, con un luccichio) viene da Chiyuki Look &
+Feel, `icons/chiyuki-makeup`; `install.sh` la mette nel tema hicolor come PNG, perché Qt SVG non
+disegna la maschera e il filtro dell'SVG.
 
 ## Impostazioni Chiyuki (`cmd/chiyuki-settings`, in costruzione)
 
@@ -352,16 +362,6 @@ nel tema `hicolor`.
 go run ./cmd/chiyuki-settings
 ```
 
-## Schemi colore dell'app
-
-Di base le app libchiyuki hanno lo schema colori di Plasma (`kdeglobals`). Un'app può sceglierne un
-altro, e anche l'utente, per tutte le app Chiyuki o per una sola. In ordine, vince:
-
-1. lo schema scelto dall'app, con `kde.SetScheme(&s)` (dalle sue impostazioni);
-2. quello scelto dall'utente per l'app in `~/.config/chiyukiappsrc`, `[App][id]` `ColorScheme=`
-   (`id` è `kirigo.App.AppID`, o `Bar.AppID`; `kde.SetAppID` lo dice prima della prima finestra);
-3. quello scelto dall'utente per tutte le app Chiyuki, `[General]` `ColorScheme=`: è ciò che scrive
-   un'app di impostazioni comune (per esempio un futuro "Chiyuki MakeUp");
 Per averla nel menu delle applicazioni (tra le Impostazioni), `install.sh` compila il programma in
 `~/.local/bin`, mette il launcher in `~/.local/share/applications` e l'icona nel tema `hicolor`,
 come PNG da 16 a 512 px, poi aggiorna la cache del menu di KDE (`kbuildsycoca6`). Con `PREFIX` si
@@ -371,6 +371,16 @@ installa altrove; `--uninstall` toglie tutto.
 cmd/chiyuki-settings/install.sh
 ```
 
+## Schemi colore dell'app
+
+Di base le app libchiyuki hanno lo schema colori di Plasma (`kdeglobals`). Un'app può sceglierne un
+altro, e anche l'utente, per tutte le app Chiyuki o per una sola. In ordine, vince:
+
+1. lo schema scelto dall'app, con `kde.SetScheme(&s)` (dalle sue impostazioni);
+2. quello scelto dall'utente per l'app in `~/.config/chiyukiappsrc`, `[App][id]` `ColorScheme=`
+   (`id` è `kirigo.App.AppID`, o `Bar.AppID`; `kde.SetAppID` lo dice prima della prima finestra);
+3. quello scelto dall'utente per tutte le app Chiyuki, `[General]` `ColorScheme=`: è ciò che scrive
+   un'app di impostazioni comune, come Chiyuki MakeUp (`cmd/chiyuki-makeup`);
 4. quello di Plasma (Breeze fuori da Plasma).
 
 ```ini
@@ -437,13 +447,16 @@ Tornando a "di sistema", una finestra nata opaca resta opaca fino al prossimo av
 superficie non ha trasparenza da ridare (GTK la sceglie quando crea la finestra).
 `kirigo.App.NeedsRestartForTransparency()` lo dice, perché l'app scriva "vale dal prossimo avvio".
 `kde.Current().Transparency` è quella in uso, `TransparencyFrom` da dove viene (`kde.FromApp`,
-`kde.FromPrefs`, `kde.FromSystem`). Il tipo `kde.Transparency` lascia posto a una terza scelta più
+`kde.FromPrefs`, `kde.FromSystem`). Chiyuki MakeUp scrive la scelta dell'utente in `chiyukiappsrc`
+con `kde.WritePref(gruppo, chiave, valore)`, che cambia solo quella riga (o la toglie con valore
+vuoto), tiene le altre chiavi, l'ordine dei gruppi e i commenti, scrive il file in modo atomico e
+chiama `kde.Refresh`. Il tipo `kde.Transparency` lascia posto a una terza scelta più
 avanti, un'opacità a piacere.
 
 ## Usarla in un'app
 
 ```sh
-go get github.com/Kasull-454/libchiyuki@v0.4.0
+go get github.com/Kasull-454/libchiyuki@v0.5.3
 ```
 
 `go mod vendor` la scarica come ogni altro modulo, quindi gli archivi delle dipendenze per COPR la
@@ -467,6 +480,16 @@ del menu apre quello di MyGO.
 
 ## Note di versione
 
+### v0.5.3
+
+- `kde.WritePref(gruppo, chiave, valore)`: cambia una riga di `chiyukiappsrc` (o la toglie con valore
+  vuoto), tiene il resto del file, scrive in modo atomico e chiama `kde.Refresh`.
+- Chiyuki MakeUp (`cmd/chiyuki-makeup`, era `cmd/kirigo-cfg`): la Trasparenza si salva subito, con
+  `install.sh`, launcher e icona. kiriGO: `Sidebar.LogoImage`, il logo da un'immagine; `Page.Leading`,
+  azioni prima del titolo, e `Action.Checked` per i pulsanti accesi dell'intestazione.
+- `glass` e `frame` più snelli, sopra `internal/gtk` e `internal/wl`; `frame` solo su Linux amd64 e
+  arm64.
+
 ### v0.5.2
 
 - Trasparenza delle finestre kiriGO, a parte dallo stile: `kde.SetTransparency` per quella scelta
@@ -481,6 +504,31 @@ del menu apre quello di MyGO.
   (`kde.Schemes`, `kde.SchemeByID`), `kde.InstalledSchemes`, `kde.ParseScheme`, `kde.Contrast`.
 - `kde.Settings.SchemeFrom`, `kde.Scheme.Name`, `kde.Prefs.ColorScheme`, `kde.SetAppID`; `controls`
   dice a `kde` l'ID dell'app alla prima finestra.
+
+### v0.5.0
+
+- kiriGO: logo, titolo e sottotitolo della barra laterale (`Sidebar.Logo`, `LogoIcons`, `Title`,
+  `Subtitle`), posto del pulsante che la riduce (`ToggleAt`), `OnToggle` per salvare la scelta.
+
+### v0.4.0
+
+- kiriGO: barra laterale riducibile alle icone, centro dell'intestazione (`HeaderCenter`), pagine
+  senza margini (`Page.Bare`), cassetto con sottotitoli e titoli di sezione, `Frame` e `Overlay`.
+
+### v0.3.0
+
+- controls: niente pulsante del menu della finestra (`M`), che si apre con il clic destro sulla barra
+  del titolo; `Bar.Header`. kiriGO: stile Aurora, da Breeze NG.
+
+### v0.2.0 – v0.2.2
+
+- `frame` e `look`, le finestre e l'aspetto comuni alle app Chiyuki; kiriGO (era `kiri`) e
+  Impostazioni Chiyuki; le preferenze comuni in `chiyukiappsrc` (prima `chiyukirc`); stili Breeze e
+  Darkly; `glass`, le finestre sfocate da KWin; kiriGO-cfg (oggi Chiyuki MakeUp).
+
+### v0.1.0
+
+- Prima versione: `kde`, `controls` con le icone dal tema, `appmenu` (menu globale), `plasma`.
 
 ## Test
 
