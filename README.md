@@ -264,6 +264,16 @@ Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove voglio
   `Toggle`). `OnToggle(collapsed)` viene chiamato dopo ogni cambio, anche da `Toggle`, per salvare
   la scelta; `CollapseLabel` ed `ExpandLabel` sono i suggerimenti del pulsante (vuoti: in italiano),
   `ToggleIcon` la sua icona dove il tema non ha `sidebar-collapse` e `sidebar-expand`.
+- `Page.Width` (in unità, come `ColumnWidth`): la larghezza dell'ultima pagina quando ha colonne prima,
+  e la colonna subito prima prende il resto (almeno `ColumnWidth`), come un elenco col suo dettaglio;
+  se non c'è posto l'ultima si stringe fino a `MinWidth` (20), poi resta da sola. Con `Resizable` ha
+  una maniglia sul bordo sinistro: trascinandola cambia `Width`, il doppio clic la riporta a quella di
+  partenza e `OnResize(width)` la riceve a fine trascinamento, perché l'app la salvi.
+- `Page.Closable`: la chiusura standard delle viste laterali, un pulsante `window-close` in fondo alle
+  azioni della pagina, «Chiudi vista laterale» («Close side view» dove l'app, scritta anche in
+  inglese, lo mostra; `CloseLabel` per un altro testo). Toglie la pagina e quelle dopo e chiama
+  `OnClose`, perché l'app pulisca il suo stato. Non c'è sulla prima pagina né a finestra stretta, dove
+  basta la freccia indietro.
 - `Page.Background`: lo sfondo della pagina, che la sua intestazione condivide (un terminale e la sua
   barra, una superficie sola); `App.Opacity` è l'opacità delle pagine nello stile.
 - `App.Frame` gira all'inizio di ogni fotogramma, per aggiornare cassetto e pagine; `App.Overlay`
@@ -479,6 +489,12 @@ mano. Il menu globale ha bisogno del modulo appmenu di kded (`plasma-workspace`)
 del menu apre quello di MyGO.
 
 ## Note di versione
+
+### v0.5.4 (non ancora pubblicata)
+
+- kiriGO: `Page.Width` e `MinWidth`, la larghezza dell'ultima pagina con la colonna prima che prende il
+  resto; `Page.Resizable` e `OnResize`, la maniglia per ridimensionarla.
+- kiriGO: `Page.Closable`, `OnClose` e `CloseLabel`, il pulsante «Chiudi vista laterale».
 
 ### v0.5.3
 

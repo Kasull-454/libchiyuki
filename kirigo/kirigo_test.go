@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Kasull-454/libchiyuki/kde"
@@ -371,5 +373,150 @@ func TestOpaqueTransparency(t *testing.T) {
 	}
 	if a.NeedsRestartForTransparency() {
 		t.Error("restart asked with no window")
+	}
+}
+
+func TestLastPageWidth(t *testing.T) {
+	const gu, colW = 18, 20 * 18
+	two := func(width float32) []*Page {
+		return []*Page{{Title: "Elenco"}, {Title: "Dettaglio", Width: width}}
+	}
+	// 1920 less a sidebar of 14 units: the detail is 40 units, the list the rest.
+	avail := float32(1920 - 14*gu)
+	if l := rowLayout(two(40), true, avail, colW, gu); l.n != 2 || l.last != 720 || l.min != colW {
+		t.Errorf("wide: got %+v, want 2 columns, the last 720 (min %d)", l, colW)
+	}
+	// Narrower, the detail gives way down to MinWidth, then stands alone.
+	if l := rowLayout(two(40), true, 1000-14*gu, colW, gu); l.n != 2 || l.last != 1000-14*gu-colW {
+		t.Errorf("narrower: got %+v, want the last narrowed to the room left", l)
+	}
+	if l := rowLayout(two(40), true, colW+colW, colW, gu); l.n != 2 || l.last != colW {
+		t.Errorf("at MinWidth: got %+v", l)
+	}
+	if l := rowLayout(two(40), true, colW+colW-1, colW, gu); l.n != 1 {
+		t.Errorf("under MinWidth: got %+v, want one column", l)
+	}
+	// Three pages: a column drops before the detail narrows.
+	three := append([]*Page{{Title: "Cartelle"}}, two(40)...)
+	if l := rowLayout(three, true, 2*colW+700, colW, gu); l.n != 2 || l.last != 720 {
+		t.Errorf("three pages: got %+v, want 2 columns, the last 720", l)
+	}
+	// Without Width, as before.
+	for _, avail := range []float32{500, 800, 1300} {
+		want := max(1, min(2, int(avail/colW)))
+		if l := rowLayout(two(0), true, avail, colW, gu); l.n != want || l.last != 0 {
+			t.Errorf("no Width at %v: got %+v, want %d columns taking the rest", avail, l, want)
+		}
+	}
+}
+
+func TestResizeHandle(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	a := testApp()
+	var saved []float32
+	det := a.Pages.Top()
+	det.Width, det.Resizable = 40, true
+	det.OnResize = func(w float32) { saved = append(saved, w) }
+	tt := ui.NewTester(a.View, 1920, 600)
+	tt.Frame()
+	if r, ok := tt.Find("Dettaglio"); !ok || r.X < 1200 {
+		t.Fatalf("detail title at %+v, want it in the last 720 DIPs", r)
+	}
+	if r, ok := tt.Find("Un messaggio"); !ok || r.X > 1200 {
+		t.Fatalf("list content at %+v, want it before the detail", r)
+	}
+	x := float32(1920 - 720)
+	tt.Move(x, 300)
+	tt.Frame()
+	if tt.Cursor() != ui.CursorResizeEW {
+		t.Errorf("cursor %v over the handle, want resize", tt.Cursor())
+	}
+	tt.Press(x, 300)
+	tt.Move(x-90, 300)
+	tt.Frame()
+	tt.Release(x-90, 300)
+	tt.Frame()
+	if det.Width != 45 {
+		t.Errorf("Width %v after dragging 90 DIPs left, want 45", det.Width)
+	}
+	if len(saved) != 1 || saved[0] != 45 {
+		t.Errorf("OnResize got %v, want [45] once", saved)
+	}
+	// It stops where the list keeps ColumnWidth.
+	tt.Advance(time.Second) // no double click
+	x -= 90
+	tt.Press(x, 300)
+	tt.Move(0, 300)
+	tt.Frame()
+	tt.Release(0, 300)
+	tt.Frame()
+	if want := float32(1920-14*18-20*18) / 18; det.Width != want {
+		t.Errorf("Width %v dragged far left, want %v", det.Width, want)
+	}
+	// A double click gives back the first width.
+	tt.Advance(time.Second)
+	x = 20*18 + 14*18
+	tt.ClickAt(x, 300)
+	tt.ClickAt(x, 300)
+	tt.Frame()
+	if det.Width != 40 || saved[len(saved)-1] != 40 {
+		t.Errorf("Width %v after a double click (saved %v), want 40", det.Width, saved)
+	}
+	// A narrow window has no handle: one column.
+	narrow := ui.NewTester(a.View, 600, 600)
+	narrow.Frame()
+	narrow.Move(300, 300)
+	narrow.Frame()
+	if narrow.Cursor() == ui.CursorResizeEW {
+		t.Error("narrow window shows a resize handle")
+	}
+}
+
+func TestClosableSideView(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	a := testApp()
+	closed := 0
+	det := a.Pages.Top()
+	det.Closable, det.OnClose = true, func() { closed++ }
+	tt := ui.NewTester(a.View, 1100, 600)
+	tt.Frame()
+	if err := tt.Click("Chiudi vista laterale"); err != nil {
+		t.Fatalf("no close button: %v (texts %v)", err, tt.Texts())
+	}
+	tt.Frame()
+	if a.Pages.Depth() != 1 || closed != 1 {
+		t.Errorf("after closing: depth %d, OnClose %d times, want 1 and 1", a.Pages.Depth(), closed)
+	}
+	// Not on the first page, nor without Closable, nor where the window is narrow.
+	shows := func(tt *ui.Tester, label string) bool {
+		tt.Advance(time.Second) // past the pages' transitions
+		_, ok := tt.Find(label)
+		return ok
+	}
+	a.Pages.Top().Closable = true
+	if shows(tt, "Chiudi vista laterale") {
+		t.Error("the first page has a close button")
+	}
+	a.Pages.Push(&Page{Title: "Altro dettaglio"})
+	if shows(tt, "Chiudi vista laterale") {
+		t.Error("a page without Closable has a close button")
+	}
+	a.Pages.Top().Closable = true
+	narrow := ui.NewTester(a.View, 420, 600)
+	if !shows(narrow, "Indietro") || shows(narrow, "Chiudi vista laterale") {
+		t.Error("a narrow window has a close button")
+	}
+	// The app's own text.
+	a.Pages.Top().CloseLabel = "Chiudi il proforma"
+	tt.Advance(time.Second)
+	if err := tt.Click("Chiudi il proforma"); err != nil || a.Pages.Depth() != 1 {
+		t.Errorf("CloseLabel: %v, depth %d", err, a.Pages.Depth())
+	}
+	// In English, where the app is written in English and Italian too.
+	t.Setenv("MYGO_LOCALE", "en")
+	mygo.App.SetLanguages("it", "en")
+	defer mygo.App.SetLanguages()
+	if got := (&Page{}).closeLabel(); got != "Close side view" {
+		t.Errorf("English label %q", got)
 	}
 }

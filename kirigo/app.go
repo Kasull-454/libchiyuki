@@ -2,9 +2,11 @@ package kirigo
 
 import (
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Kasull-454/libchiyuki/appmenu"
@@ -66,6 +68,59 @@ type Page struct {
 	// its header too, which then draws none: a terminal's background, so
 	// that header and content are one surface. Zero is the scheme's.
 	Background ui.Color
+
+	// Width is the page's width in grid units (as App.ColumnWidth) where it
+	// is the last of the row with columns before it: the column just before
+	// takes the rest, at least ColumnWidth, as a list beside its detail. 0
+	// is the rest, as before. Where the window has no room for both, the
+	// page narrows down to MinWidth (0: 20 grid units), then the row shows
+	// it alone.
+	Width, MinWidth float32
+	// Resizable puts a handle on the page's left edge, over the separator,
+	// where it is beside the column before: dragging it changes Width,
+	// between MinWidth and what leaves ColumnWidth to that column, and a
+	// double click gives back the width it had first. OnResize gets the
+	// new Width when the drag ends, for the app to keep it.
+	Resizable bool
+	OnResize  func(width float32)
+
+	// Closable puts a button at the end of the page's actions that closes
+	// it, a side view, with the pages after it; then OnClose runs, for the
+	// app to clear what the view showed. It is not on the first page, nor
+	// where the window is narrow: the back button does it there.
+	// CloseLabel is the button's text ("": "Chiudi vista laterale", "Close
+	// side view" in English).
+	Closable   bool
+	OnClose    func()
+	CloseLabel string
+
+	// firstWidth is Width as the row first showed the page, for the double
+	// click.
+	firstWidth float32
+}
+
+// closeLabel is the text of the page's close button, in the app's
+// language.
+func (p *Page) closeLabel() string {
+	if p.CloseLabel != "" {
+		return p.CloseLabel
+	}
+	if english() {
+		return "Close side view"
+	}
+	return "Chiudi vista laterale"
+}
+
+// english reports whether the app shows English, among the languages it
+// says it is written in (mygo.App.SetLanguages, or its catalogs). An app
+// that says none is English to MyGO, but not here, as the Chiyuki apps
+// are written in Italian.
+func english() bool {
+	langs := mygo.App.Languages()
+	if len(langs) == 1 && langs[0] == "en" {
+		return false
+	}
+	return strings.HasPrefix(i18n.Locale(), "en")
 }
 
 func (p *Page) key() string {
@@ -176,7 +231,9 @@ type App struct {
 	Frame, Overlay func(c *ui.Context)
 
 	drawerOpen bool
-	bar        controls.Bar
+	// resizing is the page whose handle the pointer drags.
+	resizing *Page
+	bar      controls.Bar
 	// theme is MyGO's theme in the style, made from base for style.
 	theme struct {
 		base  *ui.Theme
@@ -343,23 +400,27 @@ func (a *App) View(c *ui.Context) {
 			left = false
 		}
 		pages := a.Pages.pages
-		n := 1
-		if wide {
-			avail := w
-			if hasDrawer {
-				avail -= drawerW
-			}
-			n = max(1, min(len(pages), int(avail/colW)))
+		avail := w
+		if wide && hasDrawer {
+			avail -= drawerW
 		}
-		first := max(0, len(pages)-n)
+		lay := rowLayout(pages, wide, avail, colW, u.GridUnit)
+		first := max(0, len(pages)-lay.n)
 		for i := first; i < len(pages); i++ {
 			last := i == len(pages)-1
 			width := colW
-			if last {
-				width = 0 // the last takes the rest
+			switch {
+			case last:
+				width = lay.last // 0: the last takes the rest
+			case i == len(pages)-2 && lay.last > 0:
+				width = 0 // the last has its width: the one before takes the rest
 			}
 			back := !wide && i > 0
-			a.column(c, p, st, u, pages[i], i, width, left && i == first, last, back, hasDrawer && !wide && i == first && i == 0, wide)
+			var h *handle
+			if last && lay.n > 1 && lay.last > 0 && pages[i].Resizable {
+				h = &handle{min: lay.min, max: avail - colW, shown: lay.last}
+			}
+			a.column(c, p, st, u, pages[i], i, width, left && i == first, last, back, hasDrawer && !wide && i == first && i == 0, wide, h)
 		}
 		if len(pages) == 0 {
 			ui.Column(c).Grow(1)
@@ -398,7 +459,7 @@ func (a *App) header(c *ui.Context, p Palette, st Style, u Units, bg ui.Color, l
 }
 
 // column is a page of the row.
-func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i int, width float32, left, right, back, menu, wide bool) {
+func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i int, width float32, left, right, back, menu, wide bool, h *handle) {
 	col := ui.Column(c.Key("kirigo-page-" + pg.key())).AlignItems(ui.Stretch).Shrink(0).
 		Background(a.pageBackground(p, st, pg)).
 		Transition(ui.ElementTransition{
@@ -407,11 +468,17 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 			Animation: &snappy,
 		})
 	if width > 0 {
-		col.Width(width).BorderWidth(0, 1, 0, 0).BorderColor(st.separator(p))
+		col.Width(width)
 	} else {
 		col.Grow(1).MinWidth(0)
 	}
+	if !right { // the separator before the next page
+		col.BorderWidth(0, 1, 0, 0).BorderColor(st.separator(p))
+	}
 	col.Children(func() {
+		if h != nil {
+			a.resizeHandle(c, p, u, pg, *h)
+		}
 		headerBg := p.Header.Alpha(a.opacity(st.HeaderOpacity))
 		if st.Seamless {
 			headerBg = ui.Transparent // the page's own background, with no seam: Header and View differ in most schemes
@@ -437,6 +504,14 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 					Padding(0, 0, 0, u.SmallSpacing)
 			}
 			a.actions(c, p, st, u, pg, pg.Actions, "action")
+			if pg.Closable && wide && i > 0 {
+				if a.iconButton(c.Key("kirigo-close-"+pg.key()), p, st, u, "window-close", pg.closeLabel()).Clicked() {
+					a.Pages.PopTo(i - 1)
+					if pg.OnClose != nil {
+						pg.OnClose()
+					}
+				}
+			}
 			if right && a.Menu != nil && !a.bar.Shows(kde.AppMenu) {
 				if e := a.iconButton(c, p, st, u, "application-menu", "Menu dell'applicazione"); e.Clicked() && a.Window != nil {
 					r := e.Bounds()
