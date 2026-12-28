@@ -470,7 +470,7 @@ avanti, un'opacità a piacere.
 ## Usarla in un'app
 
 ```sh
-go get github.com/Kasull-454/libchiyuki@v0.5.3
+go get github.com/Kasull-454/libchiyuki@v0.5.4
 ```
 
 `go mod vendor` la scarica come ogni altro modulo, quindi gli archivi delle dipendenze per COPR la
@@ -494,7 +494,7 @@ del menu apre quello di MyGO.
 
 ## Note di versione
 
-### v0.5.4 (non ancora pubblicata)
+### v0.5.4
 
 - kiriGO: `Page.Width` e `MinWidth`, la larghezza dell'ultima pagina con la colonna prima che prende il
   resto; `Page.Resizable` e `OnResize`, la maniglia per ridimensionarla.
