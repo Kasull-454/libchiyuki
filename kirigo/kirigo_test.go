@@ -547,3 +547,26 @@ func TestMenuAtStart(t *testing.T) {
 		t.Errorf("menu at %v, want the first page's start, past the sidebar's %v", menu.X, drawerW)
 	}
 }
+
+// A Resizable page that closes stays drawn while it leaves: its handle must
+// not read its element there, from an older pass.
+func TestResizableCloses(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	a := testApp()
+	det := a.Pages.Top()
+	det.Width, det.Resizable, det.Closable = 40, true, true
+	tt := ui.NewTester(a.View, 1920, 600)
+	tt.Frame()
+	tt.Move(1920-720, 300) // over the handle, so it is lit
+	tt.Advance(time.Second)
+	if err := tt.Click("Chiudi vista laterale"); err != nil {
+		t.Fatal(err)
+	}
+	for range 10 {
+		tt.Advance(30 * time.Millisecond)
+		tt.Frame()
+	}
+	if a.Pages.Depth() != 1 {
+		t.Errorf("depth %d, want 1", a.Pages.Depth())
+	}
+}

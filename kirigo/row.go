@@ -70,8 +70,11 @@ func (a *App) resizeHandle(c *ui.Context, p Palette, u Units, pg *Page, h handle
 			pg.OnResize(pg.Width)
 		}
 	}
+	// Read now, not in Draw: a page leaving is drawn in later passes, where
+	// e is stale.
+	lit := held || e.Hovered()
 	e.Draw(func(pt *ui.Painter, r ui.Rect) {
-		if held || e.Hovered() {
+		if lit {
 			pt.Fill(ui.Rect{X: r.X + 2, Y: r.Y, W: 1, H: r.H}, p.Accent, 0) // over the separator
 		}
 	})

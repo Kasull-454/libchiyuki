@@ -470,7 +470,7 @@ avanti, un'opacità a piacere.
 ## Usarla in un'app
 
 ```sh
-go get github.com/Kasull-454/libchiyuki@v0.5.4
+go get github.com/Kasull-454/libchiyuki@v0.5.5
 ```
 
 `go mod vendor` la scarica come ogni altro modulo, quindi gli archivi delle dipendenze per COPR la
@@ -493,6 +493,11 @@ mano. Il menu globale ha bisogno del modulo appmenu di kded (`plasma-workspace`)
 del menu apre quello di MyGO.
 
 ## Note di versione
+
+### v0.5.5
+
+- kiriGO: chiudere una pagina `Resizable` non manda più in panic l'app (la maniglia leggeva il suo
+  elemento mentre la pagina usciva).
 
 ### v0.5.4
 
