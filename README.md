@@ -277,6 +277,17 @@ Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove voglio
   inglese, lo mostra; `CloseLabel` per un altro testo). Toglie la pagina e quelle dopo e chiama
   `OnClose`, perché l'app pulisca il suo stato. Non c'è sulla prima pagina né a finestra stretta, dove
   basta la freccia indietro.
+- `App.Settings` (`*Settings`): le impostazioni, uguali in tutte le app kiriGO. In fondo alla barra
+  laterale c'è la voce «Impostazioni & info» (`Label` e `Icon` la cambiano; da ridotta l'icona sola),
+  che apre una finestra a parte, kiriGO anche lei, nello stile e nei colori dell'app: le sezioni
+  (`Sections`, ognuna `SettingsSection` con `Title`, `Icon`, `Content`) nella sua barra laterale e,
+  in fondo, «Informazioni», la pagina dell'app (`About`: icona, nome, motto, versione, licenza,
+  sito, riconoscimenti, a cui si aggiungono MyGO e libchiyuki). La finestra è una sola: aprirla di
+  nuovo la porta davanti. Ricorda la sezione aperta e la sua misura, e si chiude con la finestra
+  principale. Per il menu dell'app: `OpenSettings("")` («Impostazioni…», Ctrl+,) e
+  `OpenSettings(kirigo.AboutKey)` («Informazioni su Nome»); poi `CloseSettings`, `SettingsOpen`,
+  `OnClose`. `Sidebar.Bottom` sono altre voci in fondo alla barra laterale, sopra quella delle
+  impostazioni.
 - `App.Tabs` (`*TabBar`): la barra delle schede sotto l'intestazione della vista principale, la prima
   pagina della fila, larga quanto lei; le pagine accanto non ce l'hanno. Intestazione e schede sono
   una barra sola (stesso colore e opacità, la riga di separazione sotto le schede), la scheda scelta
@@ -484,7 +495,7 @@ avanti, un'opacità a piacere.
 ## Usarla in un'app
 
 ```sh
-go get github.com/Kasull-454/libchiyuki@v0.5.6
+go get github.com/Kasull-454/libchiyuki@v0.5.7
 ```
 
 `go mod vendor` la scarica come ogni altro modulo, quindi gli archivi delle dipendenze per COPR la
@@ -507,6 +518,14 @@ mano. Il menu globale ha bisogno del modulo appmenu di kded (`plasma-workspace`)
 del menu apre quello di MyGO.
 
 ## Note di versione
+
+### v0.5.7
+
+- kiriGO: `App.Settings`, le impostazioni standard: «Impostazioni & info» in fondo alla barra
+  laterale, una finestra a parte con le sezioni e «Informazioni» in fondo (`Settings`,
+  `SettingsSection`, `About`, `Credit`, `OpenSettings`, `AboutKey`, `CloseSettings`,
+  `SettingsOpen`); `Sidebar.Bottom`, voci in fondo alla barra laterale. In `examples/kirigo` le
+  impostazioni e le informazioni sono passate lì.
 
 ### v0.5.6
 

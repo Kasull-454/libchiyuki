@@ -196,6 +196,10 @@ type App struct {
 	Drawer []Action
 	// Pages is the row of pages.
 	Pages PageStack
+	// Settings, where not nil, are the app's settings: "Impostazioni &
+	// info" at the bottom of the sidebar opens them in their own window
+	// (OpenSettings), with the app's About page last.
+	Settings *Settings
 	// Tabs, where not nil, is a tab bar under the header of the main view,
 	// the row's first page, as wide as it, as one bar with the header: the
 	// side pages after it have none. nil is no tabs.
@@ -285,9 +289,10 @@ func (a *App) NewWindow(o mygo.WindowOptions) *mygo.Window {
 	if st := a.CurrentStyle(); st.Translucent() {
 		a.glass = glass.NewWindow(o, glass.Options{Radius: int(st.WindowRadius + 0.5)})
 		a.Window = a.glass.Window
-		return a.Window
+	} else {
+		a.Window = mygo.NewWindow(o)
 	}
-	a.Window = mygo.NewWindow(o)
+	a.Window.OnClosed(a.CloseSettings) // the settings go with the window
 	return a.Window
 }
 
@@ -392,7 +397,7 @@ func (a *App) View(c *ui.Context) {
 	if wide && a.sidebarCollapsed(false) {
 		drawerW = a.collapsedWidth(u)
 	}
-	hasDrawer := len(a.Drawer) > 0
+	hasDrawer := len(a.Drawer) > 0 || len(a.Sidebar.Bottom) > 0 || a.Settings != nil
 	// Where the window is wide, the app's menu leaves the window's buttons
 	// for the start of the pages: the sidebar's top left keeps its own.
 	a.bar.NoAppMenuButton = a.MenuAtStart && wide
@@ -681,68 +686,76 @@ func (a *App) drawer(c *ui.Context, p Palette, st Style, u Units, width float32,
 					a.drawerHeading(dc, p, st, u, act, collapsed, i == 0)
 					continue
 				}
-				// Collapsed, the entries keep their height: the icons stay
-				// where they were, beside nothing.
-				h := float32(34)
-				if act.Subtitle != "" {
-					h = 46
-				}
-				row := ui.ButtonBase(dc).Height(h).Radius(st.FrameRadius).Padding(0, u.LargeSpacing).
-					Label(act.Text).Cursor(ui.CursorPointer)
-				if collapsed {
-					row.Padding(0).Center().Tooltip(act.Text)
-				}
-				// The muted lines in the text's color, fainter: the scheme's
-				// inactive text can be all but lost on a translucent drawer.
-				fg, muted := p.Text, p.Text.Alpha(0.7)
-				if act.Checked {
-					fg = st.selectedText(p)
-					muted = fg.Alpha(0.75)
-				}
-				switch {
-				case act.Checked:
-					st.Selected.paint(row, st.accent(p))
-				case row.Pressed():
-					st.Pressed.paint(row, st.hover(p))
-				case row.Hovered():
-					st.Hovered.paint(row, st.hover(p))
-				}
-				row.Transition(ui.ElementTransition{Colors: true, Duration: 120 * time.Millisecond})
-				row.Children(func() {
-					inner := ui.Row(c).Gap(u.LargeSpacing).AlignItems(ui.Center).Grow(1).MinWidth(0)
-					if collapsed {
-						inner.Justify(ui.Center) // the icon alone
-					}
-					inner.Children(func() {
-						if act.SVG != nil {
-							ui.Image(c, act.SVG).Size(u.IconSmall, u.IconSmall).TextColor(fg).Shrink(0)
-						} else if svg := Icon(act.Icon, u.IconSmall); svg != nil {
-							ui.Icon(c, svg).Size(u.IconSmall, u.IconSmall).TextColor(fg).Shrink(0)
-						}
-						if collapsed {
-							return
-						}
-						ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
-							ui.Text(c, act.Text).TextColor(fg).SingleLine().Ellipsis("…")
-							if act.Subtitle != "" {
-								ui.Text(c, act.Subtitle).FontSize(11.5).TextColor(muted).SingleLine().Ellipsis("…")
-							}
-						})
-					})
-				})
-				if act.Menu != nil {
-					row.PopoverMenu(act.Menu)
-				}
-				if row.Clicked() {
-					a.drawerOpen = false
-					if act.Do != nil {
-						act.Do()
-					}
-				}
+				a.drawerEntry(c, dc, p, st, u, act, collapsed)
 			}
 		})
+		a.sidebarBottom(c, p, st, u, collapsed)
 		a.sidebarFooter(c, p, st, u, collapsed)
 	})
+}
+
+// drawerEntry is an entry of the drawer, made in dc (its key), its
+// children in c: its icon, text and subtitle, lit where Checked;
+// collapsed, the icon alone.
+func (a *App) drawerEntry(c, dc *ui.Context, p Palette, st Style, u Units, act Action, collapsed bool) {
+	// Collapsed, the entries keep their height: the icons stay
+	// where they were, beside nothing.
+	h := float32(34)
+	if act.Subtitle != "" {
+		h = 46
+	}
+	row := ui.ButtonBase(dc).Height(h).Radius(st.FrameRadius).Padding(0, u.LargeSpacing).
+		Label(act.Text).Cursor(ui.CursorPointer)
+	if collapsed {
+		row.Padding(0).Center().Tooltip(act.Text)
+	}
+	// The muted lines in the text's color, fainter: the scheme's
+	// inactive text can be all but lost on a translucent drawer.
+	fg, muted := p.Text, p.Text.Alpha(0.7)
+	if act.Checked {
+		fg = st.selectedText(p)
+		muted = fg.Alpha(0.75)
+	}
+	switch {
+	case act.Checked:
+		st.Selected.paint(row, st.accent(p))
+	case row.Pressed():
+		st.Pressed.paint(row, st.hover(p))
+	case row.Hovered():
+		st.Hovered.paint(row, st.hover(p))
+	}
+	row.Transition(ui.ElementTransition{Colors: true, Duration: 120 * time.Millisecond})
+	row.Children(func() {
+		inner := ui.Row(c).Gap(u.LargeSpacing).AlignItems(ui.Center).Grow(1).MinWidth(0)
+		if collapsed {
+			inner.Justify(ui.Center) // the icon alone
+		}
+		inner.Children(func() {
+			if act.SVG != nil {
+				ui.Image(c, act.SVG).Size(u.IconSmall, u.IconSmall).TextColor(fg).Shrink(0)
+			} else if svg := Icon(act.Icon, u.IconSmall); svg != nil {
+				ui.Icon(c, svg).Size(u.IconSmall, u.IconSmall).TextColor(fg).Shrink(0)
+			}
+			if collapsed {
+				return
+			}
+			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
+				ui.Text(c, act.Text).TextColor(fg).SingleLine().Ellipsis("…")
+				if act.Subtitle != "" {
+					ui.Text(c, act.Subtitle).FontSize(11.5).TextColor(muted).SingleLine().Ellipsis("…")
+				}
+			})
+		})
+	})
+	if act.Menu != nil {
+		row.PopoverMenu(act.Menu)
+	}
+	if row.Clicked() {
+		a.drawerOpen = false
+		if act.Do != nil {
+			act.Do()
+		}
+	}
 }
 
 // drawerHeading is a section's title among the drawer's entries, with

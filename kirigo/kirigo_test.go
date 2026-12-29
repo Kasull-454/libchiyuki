@@ -81,8 +81,19 @@ func TestSnapshots(t *testing.T) {
 	aurora := kde.Settings{Scheme: kde.BreezeDark, BreezeNG: kde.BreezeNGDefaults}
 	aurora.BreezeNG.Variant = "aurora"
 	for _, st := range []Style{Breeze, Darkly(kde.DarklyDefaults), Aurora(aurora)} {
-		for name, w := range map[string]int{"wide": 1100, "narrow": 420, "tabs-wide": 1100, "tabs-narrow": 420} {
+		for name, w := range map[string]int{"wide": 1100, "narrow": 420, "tabs-wide": 1100, "tabs-narrow": 420,
+			"settings-main": 1100, "settings-wide": 900, "settings-narrow": 420} {
 			a := testApp()
+			if strings.HasPrefix(name, "settings") {
+				a.Settings = testSettings()
+				old := newSettingsWindow
+				newSettingsWindow = func(*App, mygo.WindowOptions) *mygo.Window { return nil }
+				if name != "settings-main" { // the settings' window itself
+					a.OpenSettings("")
+					a = a.Settings.app
+				}
+				newSettingsWindow = old
+			}
 			if strings.HasPrefix(name, "tabs") {
 				a.Tabs = testTabs() // wide, the side page beside has none
 			}
@@ -724,5 +735,111 @@ func TestTabBarDragMoves(t *testing.T) {
 	tt.Frame()
 	if !slices.Equal(moved, []int{1, 3}) || a.Tabs.Tabs[3].Title != "Capitolo uno" || a.Tabs.Active != 3 {
 		t.Errorf("after dragging: moved %v, tabs %+v, active %d", moved, a.Tabs.Tabs, a.Tabs.Active)
+	}
+}
+
+// testSettings are settings with two sections and an About page.
+func testSettings() *Settings {
+	return &Settings{
+		Sections: []SettingsSection{
+			{Title: "Generale", Icon: "preferences-system", Content: func(c *ui.Context, pc *PageContext) {
+				FormLayout(c, pc, func(f *Form) {
+					f.Section("Avvio")
+					f.Row("Riapri le schede", func() { ui.Text(c, "sì") })
+				})
+			}},
+			{Title: "Aspetto", Icon: "preferences-desktop-theme", Content: func(c *ui.Context, pc *PageContext) {
+				ui.Text(c, "Schema colori")
+			}},
+		},
+		About: About{Tagline: "Un'app di prova", Version: "1.2.3", License: "MIT",
+			Credits: []Credit{{"Ghostty", "MIT", "https://github.com/ghostty-org/ghostty"}}},
+	}
+}
+
+func TestSettingsEntryOpensWindow(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	var made []*App
+	old := newSettingsWindow
+	newSettingsWindow = func(k *App, o mygo.WindowOptions) *mygo.Window {
+		made = append(made, k)
+		if o.StateKey == "" || o.Width == 0 {
+			t.Errorf("settings window options %+v", o)
+		}
+		return nil
+	}
+	defer func() { newSettingsWindow = old }()
+
+	a := testApp()
+	tt := ui.NewTester(a.View, 1100, 600)
+	tt.Frame()
+	if tt.HasText("Impostazioni & info") {
+		t.Error("an app without Settings has the settings' entry")
+	}
+	a.Settings = testSettings()
+	tt.Frame()
+	r, ok := tt.Find("Impostazioni & info")
+	if !ok || r.Y < 500 {
+		t.Fatalf("settings' entry at %+v, want it at the sidebar's bottom", r)
+	}
+	if err := tt.Click("Impostazioni & info"); err != nil {
+		t.Fatal(err)
+	}
+	if len(made) != 1 || made[0].Title != "Impostazioni" {
+		t.Fatalf("settings window made %d times", len(made))
+	}
+	// Collapsed, the entry is its icon, still named.
+	a.Sidebar.Collapsible, a.Sidebar.Collapsed = true, true
+	tt.Frame()
+	if _, ok := tt.Find("Impostazioni & info"); !ok {
+		t.Error("collapsed sidebar lost the settings' entry")
+	}
+}
+
+func TestSettingsWindow(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	old := newSettingsWindow
+	newSettingsWindow = func(*App, mygo.WindowOptions) *mygo.Window { return nil }
+	defer func() { newSettingsWindow = old }()
+
+	a := testApp()
+	a.Settings = testSettings()
+	a.OpenSettings("")
+	k := a.Settings.app
+	tt := ui.NewTester(k.View, 900, 660)
+	tt.Frame()
+	if !tt.HasText("Riapri le schede") {
+		t.Errorf("first section not shown: %v", tt.Texts())
+	}
+	gen, _ := tt.Find("Generale")
+	about, ok := tt.Find("Informazioni")
+	if !ok || about.Y < 600 || about.Y < gen.Y {
+		t.Errorf("About entry at %+v, want it at the sidebar's bottom", about)
+	}
+	if err := tt.Click("Aspetto"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("Schema colori") {
+		t.Errorf("Aspetto not shown: %v", tt.Texts())
+	}
+	if err := tt.Click("Informazioni"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	for _, s := range []string{"Prova", "Un'app di prova", "Versione 1.2.3", "MIT", "Ghostty", "MyGO", "libchiyuki", "Riconoscimenti"} {
+		if !tt.HasText(s) {
+			t.Errorf("About page lacks %q: %v", s, tt.Texts())
+		}
+	}
+	// The menu's "Informazioni su" opens the About page; "" the last one.
+	a.Settings.current = ""
+	a.OpenSettings(AboutKey)
+	if k.Pages.Top().Title != "Informazioni" {
+		t.Errorf("OpenSettings(AboutKey) shows %q", k.Pages.Top().Title)
+	}
+	a.OpenSettings("")
+	if k.Pages.Top().Title != "Informazioni" {
+		t.Errorf("OpenSettings(\"\") shows %q, want the last one", k.Pages.Top().Title)
 	}
 }

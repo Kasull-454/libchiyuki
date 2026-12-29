@@ -10,6 +10,10 @@ import (
 // top and bottom, and whether it collapses to its icons, as the sidebars
 // of KDE's apps (Discover, System Settings) do.
 type Sidebar struct {
+	// Bottom are entries at the drawer's bottom, under the others, as
+	// they look: where the main window has "Impostazioni & info"
+	// (App.Settings, after these) and the settings' window "Informazioni".
+	Bottom []Action
 	// Header builds the drawer's header, in place of the app's title;
 	// Footer builds what goes at its bottom, above the collapse button.
 	// collapsed tells whether the sidebar shows its icons alone.
@@ -259,4 +263,25 @@ func (a *App) headerCenter(c *ui.Context, u Units, w float32) {
 	cw = min(cw, w-2*u.GridUnit)
 	ui.Row(c.Key("kirigo-header-center")).Absolute().Top(0).Left((w - cw) / 2).Width(cw).Height(u.HeaderHeight).
 		AlignItems(ui.Center).Justify(ui.Center).Children(func() { a.HeaderCenter(c) })
+}
+
+// sidebarBottom are the entries at the drawer's bottom: Sidebar.Bottom,
+// then the settings' (App.Settings).
+func (a *App) sidebarBottom(c *ui.Context, p Palette, st Style, u Units, collapsed bool) {
+	acts := a.Sidebar.Bottom
+	if a.Settings != nil {
+		acts = append(acts[:len(acts):len(acts)], a.settingsEntry())
+	}
+	if len(acts) == 0 {
+		return
+	}
+	ui.Column(c.Key("kirigo-drawer-bottom")).Shrink(0).Padding(u.MediumSpacing).Gap(2).AlignItems(ui.Stretch).Children(func() {
+		for i, act := range acts {
+			key := act.Key
+			if key == "" {
+				key = itoa(i)
+			}
+			a.drawerEntry(c, c.Key("kirigo-bottom-"+key), p, st, u, act, collapsed)
+		}
+	})
 }

@@ -126,37 +126,41 @@ func (d *demo) detail(g gem) *kirigo.Page {
 	}
 }
 
-func (d *demo) settings() *kirigo.Page {
-	return &kirigo.Page{
-		Title: "Impostazioni",
-		Content: func(c *ui.Context, pc *kirigo.PageContext) {
-			kirigo.FormLayout(c, pc, func(f *kirigo.Form) {
-				f.Section("Elenco")
-				f.Row("Formule", func() {
-					if ui.Switch(c, &d.formulas).Changed() {
-						d.syncMenu()
-					}
+// settings are the demo's settings, in kiriGO's own window: "Impostazioni
+// & info" at the bottom of the sidebar, "Informazioni" at the bottom of
+// theirs.
+func (d *demo) settings() *kirigo.Settings {
+	return &kirigo.Settings{
+		Sections: []kirigo.SettingsSection{
+			{Title: "Generale", Icon: "preferences-system", Content: func(c *ui.Context, pc *kirigo.PageContext) {
+				kirigo.FormLayout(c, pc, func(f *kirigo.Form) {
+					f.Section("Elenco")
+					f.Row("Formule", func() {
+						if ui.Switch(c, &d.formulas).Changed() {
+							d.syncMenu()
+						}
+					})
+					f.Row("Compatto", func() {
+						if ui.Switch(c, &d.compact).Changed() {
+							d.syncMenu()
+						}
+					})
 				})
-				f.Row("Compatto", func() {
-					if ui.Switch(c, &d.compact).Changed() {
-						d.syncMenu()
-					}
+				kirigo.InlineMessage(c, pc, kirigo.Information, "Le stesse voci sono nel menu Visualizza: nel menu globale di Plasma e nel pulsante del menu dell'applicazione.")
+			}},
+			{Title: "Account", Icon: "user-identity", Content: func(c *ui.Context, pc *kirigo.PageContext) {
+				kirigo.FormLayout(c, pc, func(f *kirigo.Form) {
+					f.Section("Account")
+					f.Row("Nome", func() { ui.TextInput(c, &d.name).Grow(1) })
+					f.Row("Notifiche", func() { ui.Switch(c, &d.notify) })
 				})
-				f.Section("Account")
-				f.Row("Nome", func() { ui.TextInput(c, &d.name).Grow(1) })
-				f.Row("Notifiche", func() { ui.Switch(c, &d.notify) })
-			})
-			kirigo.InlineMessage(c, pc, kirigo.Information, "Le stesse voci sono nel menu Visualizza: nel menu globale di Plasma e nel pulsante del menu dell'applicazione.")
+			}},
 		},
-	}
-}
-
-func (d *demo) about() *kirigo.Page {
-	return &kirigo.Page{
-		Title: "Informazioni",
-		Content: func(c *ui.Context, pc *kirigo.PageContext) {
-			kirigo.PlaceholderMessage(c, pc, "help-about", "libchiyuki · kiriGO",
-				"Finestra, cassetto globale e pagine alla Kirigami, in Go con MyGO, sfocati da KWin.")
+		About: kirigo.About{
+			Icon:    "help-about",
+			Tagline: "Finestra, cassetto globale e pagine alla Kirigami, in Go con MyGO, sfocati da KWin.",
+			License: "MIT",
+			Website: "https://github.com/Kasull-454/libchiyuki",
 		},
 	}
 }
@@ -167,8 +171,6 @@ func (d *demo) drawer() {
 		page            func() *kirigo.Page
 	}{
 		{"Gemme", "folder-favorites", "home", d.home},
-		{"Impostazioni", "configure", "settings", d.settings},
-		{"Informazioni", "help-about", "about", d.about},
 	}
 	d.app.Drawer = d.app.Drawer[:0]
 	for _, e := range entries {
@@ -206,7 +208,7 @@ func (d *demo) menu() *mygo.Menu {
 				d.app.Drawer[0].Do()
 			}},
 			{Label: "Impostazioni…", Accelerator: "CmdOrCtrl+,", Click: func(*mygo.MenuItem, *mygo.Window) {
-				d.app.Drawer[1].Do()
+				d.app.OpenSettings("")
 			}},
 			mygo.Separator(),
 			{Role: mygo.RoleQuit},
@@ -223,7 +225,7 @@ func (d *demo) menu() *mygo.Menu {
 			{Role: mygo.RoleToggleFullScreen},
 		}},
 		{Label: "Aiuto", Submenu: []*mygo.MenuItem{
-			{Label: "Informazioni", Click: func(*mygo.MenuItem, *mygo.Window) { d.app.Drawer[2].Do() }},
+			{Label: "Informazioni su Chiyuki", Click: func(*mygo.MenuItem, *mygo.Window) { d.app.OpenSettings(kirigo.AboutKey) }},
 		}},
 	})
 }
@@ -252,6 +254,7 @@ func main() {
 	d.setupTabs()
 	d.app.Tabs = &d.tabs
 	d.app.Pages.Push(d.home())
+	d.app.Settings = d.settings()
 	d.drawer()
 	mygo.App.WhenReady(func() {
 		d.app.Menu = d.menu()
