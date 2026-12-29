@@ -11,6 +11,9 @@ Pensata per integrare graficamente MyGO e le app Go in KDE Plasma 6.
 > **AI slop, per uso personale.** Scritta quasi tutta da un modello di intelligenza artificiale, per il
 > mio PC (Fedora, KDE Plasma 6). Nessuna garanzia.
 
+Questo README spiega come si usa la libreria in un'app. Per lavorarci dentro (com'è fatta, i concetti
+di MyGO che servono, come provare e pubblicare una modifica) c'è la [guida in `docs/`](docs/README.md).
+
 ## Pacchetti
 
 ### `kde`
