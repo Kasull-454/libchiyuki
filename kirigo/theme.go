@@ -25,15 +25,16 @@ type Units struct {
 	// IconSmall and IconMedium are the sizes of icons in rows and in
 	// toolbars.
 	IconSmall, IconMedium float32
-	// HeaderHeight is the height of the pages' and the drawer's headers.
-	HeaderHeight float32
+	// HeaderHeight is the height of the pages' and the drawer's headers;
+	// TabBarHeight the tab bar's under the main view's (App.Tabs): 0 is 36.
+	HeaderHeight, TabBarHeight float32
 }
 
 // DefaultUnits are Kirigami's, with Chiyuki's 44-pixel headers. The
 // corners are the style's (Style).
 var DefaultUnits = Units{
 	GridUnit: 18, SmallSpacing: 4, MediumSpacing: 6, LargeSpacing: 8,
-	IconSmall: 16, IconMedium: 22, HeaderHeight: 44,
+	IconSmall: 16, IconMedium: 22, HeaderHeight: 44, TabBarHeight: 36,
 }
 
 // Palette is the color scheme in MyGO colors (package plasma's).

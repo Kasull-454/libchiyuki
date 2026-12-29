@@ -6,6 +6,9 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -78,8 +81,14 @@ func TestSnapshots(t *testing.T) {
 	aurora := kde.Settings{Scheme: kde.BreezeDark, BreezeNG: kde.BreezeNGDefaults}
 	aurora.BreezeNG.Variant = "aurora"
 	for _, st := range []Style{Breeze, Darkly(kde.DarklyDefaults), Aurora(aurora)} {
-		for name, w := range map[string]int{"wide": 1100, "narrow": 420} {
+		for name, w := range map[string]int{"wide": 1100, "narrow": 420, "tabs-wide": 1100, "tabs-narrow": 420} {
 			a := testApp()
+			if strings.HasPrefix(name, "tabs") {
+				a.Tabs = testTabs() // wide, the side page beside has none
+			}
+			if name == "tabs-narrow" {
+				a.Pages.PopTo(0) // narrow, under the main view shown alone
+			}
 			a.Style = &st
 			a.seeThrough = st.Translucent()
 			view := a.View
@@ -568,5 +577,152 @@ func TestResizableCloses(t *testing.T) {
 	}
 	if a.Pages.Depth() != 1 {
 		t.Errorf("depth %d, want 1", a.Pages.Depth())
+	}
+}
+
+// testTabs are three tabs, the second chosen, the first pinned.
+func testTabs() *TabBar {
+	return &TabBar{
+		Tabs: []Tab{
+			{Title: "Indice", Icon: "go-home", Pinned: true},
+			{Title: "Capitolo uno", Icon: "text-x-generic"},
+			{Title: "Appunti con un titolo molto lungo", Icon: "text-x-generic"},
+		},
+		Active:  1,
+		OnNew:   func() {},
+		OnClose: func(int) {},
+	}
+}
+
+func TestTabBarMethods(t *testing.T) {
+	var closed, chosen, moved []int
+	b := testTabs()
+	b.OnClose = func(i int) { closed = append(closed, i) }
+	b.OnSelect = func(i int) { chosen = append(chosen, i) }
+	b.OnMove = func(from, to int) { moved = append(moved, from, to) }
+	b.Next()
+	b.Next() // round
+	b.Prev()
+	if b.Active != 2 || !slices.Equal(chosen, []int{2, 0, 2}) {
+		t.Errorf("Next/Prev: active %d, chosen %v", b.Active, chosen)
+	}
+	b.Close(0) // pinned
+	if len(b.Tabs) != 3 || closed != nil {
+		t.Errorf("a pinned tab closed: %v", closed)
+	}
+	b.Select(1)
+	b.Close(1) // the active one: the next takes its place
+	if len(b.Tabs) != 2 || b.Active != 1 || b.Tabs[1].Title != "Appunti con un titolo molto lungo" || !slices.Equal(closed, []int{1}) {
+		t.Errorf("after closing the active tab: %+v active %d closed %v", b.Tabs, b.Active, closed)
+	}
+	b.Close(1) // the last of the row, active: the one before
+	if len(b.Tabs) != 1 || b.Active != 0 {
+		t.Errorf("after closing the last: %+v active %d", b.Tabs, b.Active)
+	}
+	b.Tabs[0].Pinned = false
+	b.Close(0) // the only tab stays
+	if len(b.Tabs) != 1 {
+		t.Error("the only tab closed")
+	}
+	// Moving keeps the active tab, and the pinned ones first.
+	b = testTabs()
+	b.OnMove = func(from, to int) { moved = append(moved, from, to) }
+	b.Tabs = append(b.Tabs, Tab{Title: "Quarta"})
+	b.Move(1, 3)
+	if b.Tabs[3].Title != "Capitolo uno" || b.Active != 3 || !slices.Equal(moved, []int{1, 3}) {
+		t.Errorf("Move(1, 3): %+v active %d moved %v", b.Tabs, b.Active, moved)
+	}
+	b.Move(2, 0) // over a pinned tab
+	if b.Tabs[0].Title != "Indice" {
+		t.Errorf("an unpinned tab went before a pinned one: %+v", b.Tabs)
+	}
+}
+
+func TestTabBarInApp(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	a := testApp()
+	a.Tabs = testTabs()
+	added := 0
+	a.Tabs.OnNew = func() { added++ }
+	tt := ui.NewTester(a.View, 1100, 600)
+	tt.Frame()
+	list, _ := tt.Find("Un messaggio")
+	first, ok := tt.Find("Capitolo uno")
+	if !ok || first.X > list.X+400 {
+		t.Fatalf("tab at %+v, want it over the main view (content at %v)", first, list.X)
+	}
+	if det, _ := tt.Find("Dettaglio"); det.Y > 44 {
+		t.Errorf("the side page's title at y %v, want it in its header: no tabs there", det.Y)
+	}
+	if first.Y < 44 || first.Y > 44+36 {
+		t.Errorf("tab at y %v, want it under the header", first.Y)
+	}
+	if err := tt.Click("Appunti con un titolo molto lungo"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.Tabs.Active != 2 {
+		t.Errorf("active %d after a click, want 2", a.Tabs.Active)
+	}
+	if err := tt.Click("Nuova scheda"); err != nil || added != 1 {
+		t.Errorf("new tab: %v, OnNew %d times", err, added)
+	}
+	tt.Frame()
+	if err := tt.Click("Chiudi la scheda"); err != nil {
+		t.Fatalf("no close button: %v", err)
+	}
+	tt.Frame()
+	if len(a.Tabs.Tabs) != 2 {
+		t.Errorf("%d tabs after closing one, want 2", len(a.Tabs.Tabs))
+	}
+	// Many tabs narrow down, then scroll, the active one shown.
+	for i := range 20 {
+		a.Tabs.Tabs = append(a.Tabs.Tabs, Tab{Title: "Scheda " + strconv.Itoa(i)})
+	}
+	a.Tabs.Select(len(a.Tabs.Tabs) - 1)
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	if r, ok := tt.Find("Scheda 19"); !ok || r.X > 1100 || r.X < 0 {
+		t.Errorf("the active tab at %+v, want it scrolled into view", r)
+	}
+	// Narrow, the main view alone has them; a side page shown alone none.
+	narrow := ui.NewTester(a.View, 420, 600)
+	narrow.Frame()
+	if narrow.HasText("Scheda 19") {
+		t.Error("the side page shown alone has the tabs")
+	}
+	a.Pages.PopTo(0)
+	narrow.Frame()
+	narrow.Advance(time.Second)
+	if !narrow.HasText("Scheda 19") {
+		t.Errorf("narrow, the main view has no tabs: %v", narrow.Texts())
+	}
+}
+
+func TestTabBarDragMoves(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	a := testApp()
+	a.Pages.PopTo(0)
+	a.Tabs = testTabs()
+	a.Tabs.Tabs = append(a.Tabs.Tabs, Tab{Title: "Quarta"})
+	var moved []int
+	a.Tabs.OnMove = func(from, to int) { moved = append(moved, from, to) }
+	tt := ui.NewTester(a.View, 1100, 600)
+	tt.Frame()
+	tt.Frame()
+	from, _ := tt.Find("Capitolo uno")
+	to, _ := tt.Find("Quarta")
+	tt.Press(from.X+5, from.Y+5)
+	for x := from.X + 5; x < to.X+5; x += 20 {
+		tt.Move(x, from.Y+5)
+		tt.Frame()
+	}
+	tt.Move(to.X+5, to.Y+5)
+	tt.Frame()
+	tt.Release(to.X+5, to.Y+5)
+	tt.Frame()
+	if !slices.Equal(moved, []int{1, 3}) || a.Tabs.Tabs[3].Title != "Capitolo uno" || a.Tabs.Active != 3 {
+		t.Errorf("after dragging: moved %v, tabs %+v, active %d", moved, a.Tabs.Tabs, a.Tabs.Active)
 	}
 }

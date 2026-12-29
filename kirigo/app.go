@@ -196,6 +196,10 @@ type App struct {
 	Drawer []Action
 	// Pages is the row of pages.
 	Pages PageStack
+	// Tabs, where not nil, is a tab bar under the header of the main view,
+	// the row's first page, as wide as it, as one bar with the header: the
+	// side pages after it have none. nil is no tabs.
+	Tabs *TabBar
 	// Units are the layout's sizes; zero is DefaultUnits.
 	Units Units
 	// ColumnWidth and DrawerWidth are in grid units: 0 is 20 and 14.
@@ -449,7 +453,7 @@ func (a *App) View(c *ui.Context) {
 
 // header is a page's or the drawer's header: draggable, with the window's
 // buttons on its sides where they go.
-func (a *App) header(c *ui.Context, p Palette, st Style, u Units, bg ui.Color, left, right bool, fill func()) {
+func (a *App) header(c *ui.Context, p Palette, st Style, u Units, bg ui.Color, left, right, line bool, fill func()) {
 	padL, padR := float32(u.LargeSpacing), float32(u.LargeSpacing)
 	if left {
 		padL = a.bar.LeftPad(padL)
@@ -457,8 +461,10 @@ func (a *App) header(c *ui.Context, p Palette, st Style, u Units, bg ui.Color, l
 	if right {
 		padR = a.bar.RightPad(padR)
 	}
-	row := ui.Row(c).Height(u.HeaderHeight).Shrink(0).Padding(0, padR, 0, padL).Gap(u.SmallSpacing).
-		Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(st.separator(p))
+	row := ui.Row(c).Height(u.HeaderHeight).Shrink(0).Padding(0, padR, 0, padL).Gap(u.SmallSpacing).Background(bg)
+	if line { // else the bar under it draws the line
+		row.BorderWidth(0, 0, 1, 0).BorderColor(st.separator(p))
+	}
 	row = a.bar.TitleBar(row)
 	row.Children(func() {
 		if left {
@@ -499,7 +505,8 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 		if pg.Background != (ui.Color{}) {
 			headerBg = ui.Transparent // the page's own color, under its header too
 		}
-		a.header(c, p, st, u, headerBg, left, right, func() {
+		tabs := a.Tabs != nil && len(a.Tabs.Tabs) > 0 && i == 0
+		a.header(c, p, st, u, headerBg, left, right, !tabs, func() {
 			if back {
 				if a.iconButton(c, p, st, u, "go-previous", "Indietro").Clicked() {
 					a.Pages.PopTo(i - 1)
@@ -533,6 +540,9 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 				a.appMenuButton(c, p, st, u)
 			}
 		})
+		if tabs {
+			a.tabBar(c, p, st, u, headerBg)
+		}
 		cw := width
 		if cw == 0 {
 			cw, _ = c.Size()
@@ -657,7 +667,7 @@ func (a *App) drawer(c *ui.Context, p Palette, st Style, u Units, width float32,
 	}
 	collapsed := a.sidebarCollapsed(overlay)
 	d.Children(func() {
-		a.header(c, p, st, u, ui.Transparent, !collapsed || a.Sidebar.KeepButtons, false, func() {
+		a.header(c, p, st, u, ui.Transparent, !collapsed || a.Sidebar.KeepButtons, false, true, func() {
 			a.sidebarHead(c, p, st, u, collapsed)
 		})
 		ui.Scroll(c).Grow(1).Padding(u.MediumSpacing).Gap(2).Children(func() {

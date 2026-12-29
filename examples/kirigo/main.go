@@ -20,6 +20,46 @@ type demo struct {
 	notify   bool
 	name     string
 	section  string
+	// tabs are the gems' tabs: "Tutte" and the collections added with "+",
+	// each its own subset (shown, by tab).
+	tabs  kirigo.TabBar
+	shown [][]int
+}
+
+// newTab adds a collection: a tab showing every other gem, from n.
+func (d *demo) newTab() {
+	n := len(d.tabs.Tabs)
+	var gs []int
+	for i := n % 2; i < len(gems); i += 2 {
+		gs = append(gs, i)
+	}
+	d.shown = append(d.shown, gs)
+	d.tabs.Tabs = append(d.tabs.Tabs, kirigo.Tab{Title: fmt.Sprint("Raccolta ", n), Icon: "folder", Key: fmt.Sprint("raccolta-", n)})
+	d.tabs.Select(n)
+}
+
+func (d *demo) setupTabs() {
+	all := make([]int, len(gems))
+	for i := range all {
+		all[i] = i
+	}
+	d.tabs.Tabs = []kirigo.Tab{{Title: "Tutte le gemme", Icon: "folder-favorites", Pinned: true, Key: "tutte"}}
+	d.shown = [][]int{all}
+	d.tabs.OnNew = d.newTab
+	d.tabs.OnClose = func(i int) { d.shown = append(d.shown[:i], d.shown[i+1:]...) }
+	d.tabs.OnMove = func(from, to int) {
+		s := d.shown[from]
+		d.shown = append(d.shown[:from], d.shown[from+1:]...)
+		d.shown = append(d.shown[:to], append([][]int{s}, d.shown[to:]...)...)
+	}
+	d.tabs.OnSelect = func(int) {
+		d.app.Pages.PopTo(0)
+		if d.app.Window != nil {
+			d.app.Window.Invalidate()
+		}
+	}
+	d.newTab()
+	d.tabs.Select(0)
 }
 
 type gem struct{ name, formula, note string }
@@ -43,8 +83,9 @@ func (d *demo) home() *kirigo.Page {
 			}
 		}}},
 		Content: func(c *ui.Context, pc *kirigo.PageContext) {
-			kirigo.InlineMessage(c, pc, kirigo.Information, "Una prova di libchiyuki/kirigo (kiriGO): allarga e stringi la finestra.")
-			for i, g := range gems {
+			kirigo.InlineMessage(c, pc, kirigo.Information, "Una prova di libchiyuki/kirigo (kiriGO): allarga e stringi la finestra; \"+\" apre una scheda.")
+			for _, i := range d.shown[d.tabs.Active] {
+				g := gems[i]
 				card := kirigo.Card(c.Key(i), pc, func() {
 					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 						kirigo.Heading(c, pc, g.name, 3).Grow(1)
@@ -136,6 +177,10 @@ func (d *demo) drawer() {
 			Do: func() {
 				d.section = e.key
 				d.app.Pages.ReplaceAll(e.page())
+				d.app.Tabs = nil // the gems alone have tabs
+				if e.key == "home" {
+					d.app.Tabs = &d.tabs
+				}
 				d.drawer()
 			},
 		})
@@ -151,6 +196,12 @@ func (d *demo) menu() *mygo.Menu {
 	}
 	return mygo.NewMenu([]*mygo.MenuItem{
 		{Label: "File", Submenu: []*mygo.MenuItem{
+			// The tabs' shortcuts are the app's: kiriGO's bar has methods.
+			{Label: "Nuova scheda", Accelerator: "CmdOrCtrl+T", Click: func(it *mygo.MenuItem, w *mygo.Window) { d.newTab(); refresh(it, w) }},
+			{Label: "Chiudi la scheda", Accelerator: "CmdOrCtrl+W", Click: func(it *mygo.MenuItem, w *mygo.Window) { d.tabs.Close(d.tabs.Active); refresh(it, w) }},
+			{Label: "Scheda seguente", Accelerator: "CmdOrCtrl+Tab", Click: func(it *mygo.MenuItem, w *mygo.Window) { d.tabs.Next(); refresh(it, w) }},
+			{Label: "Scheda precedente", Accelerator: "CmdOrCtrl+Shift+Tab", Click: func(it *mygo.MenuItem, w *mygo.Window) { d.tabs.Prev(); refresh(it, w) }},
+			mygo.Separator(),
 			{Label: "Torna alle gemme", Accelerator: "CmdOrCtrl+Home", Click: func(*mygo.MenuItem, *mygo.Window) {
 				d.app.Drawer[0].Do()
 			}},
@@ -198,6 +249,8 @@ func (d *demo) syncMenu() {
 func main() {
 	d := &demo{formulas: true, section: "home"}
 	d.app.Title = "Chiyuki"
+	d.setupTabs()
+	d.app.Tabs = &d.tabs
 	d.app.Pages.Push(d.home())
 	d.drawer()
 	mygo.App.WhenReady(func() {

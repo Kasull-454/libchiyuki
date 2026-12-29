@@ -277,6 +277,17 @@ Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove voglio
   inglese, lo mostra; `CloseLabel` per un altro testo). Toglie la pagina e quelle dopo e chiama
   `OnClose`, perché l'app pulisca il suo stato. Non c'è sulla prima pagina né a finestra stretta, dove
   basta la freccia indietro.
+- `App.Tabs` (`*TabBar`): la barra delle schede sotto l'intestazione della vista principale, la prima
+  pagina della fila, larga quanto lei; le pagine accanto non ce l'hanno. Intestazione e schede sono
+  una barra sola (stesso colore e opacità, la riga di separazione sotto le schede), la scheda scelta
+  ha il colore della pagina e sembra attaccata a lei. Ogni `Tab` ha `Title`, `Icon`, `Key` e `Pinned`
+  (niente ✕, resta davanti); `TabBar` ha `Active`, `OnNew` (il pulsante «+»), `OnClose`, `OnSelect`,
+  `OnMove` (riordino trascinando una scheda), `MaxWidth` e `MinWidth` (220 e 72 DIP: sotto, la riga
+  scorre e la scheda scelta resta in vista), e i metodi `Select`, `Next`, `Prev`, `Close` (sceglie la
+  vicina; l'ultima scheda non si chiude) e `Move`. kiriGO disegna solo la barra: cosa mostra ogni
+  scheda lo tiene l'app, per indice. Le scorciatoie (Ctrl+T, Ctrl+W, Ctrl+Tab, Ctrl+Maiusc+Tab) le
+  mette l'app nel suo menu, chiamando i metodi. Il clic centrale non chiude la scheda: MyGO non lo
+  dà. `Units.TabBarHeight` è l'altezza (36).
 - `Page.Background`: lo sfondo della pagina, che la sua intestazione condivide (un terminale e la sua
   barra, una superficie sola); `App.Opacity` è l'opacità delle pagine nello stile.
 - `App.Frame` gira all'inizio di ogni fotogramma, per aggiornare cassetto e pagine; `App.Overlay`
@@ -473,7 +484,7 @@ avanti, un'opacità a piacere.
 ## Usarla in un'app
 
 ```sh
-go get github.com/Kasull-454/libchiyuki@v0.5.5
+go get github.com/Kasull-454/libchiyuki@v0.5.6
 ```
 
 `go mod vendor` la scarica come ogni altro modulo, quindi gli archivi delle dipendenze per COPR la
@@ -496,6 +507,12 @@ mano. Il menu globale ha bisogno del modulo appmenu di kded (`plasma-workspace`)
 del menu apre quello di MyGO.
 
 ## Note di versione
+
+### v0.5.6
+
+- kiriGO: `App.Tabs`, la barra delle schede sotto l'intestazione della vista principale (`Tab`,
+  `TabBar`, `Units.TabBarHeight`), una barra sola con l'intestazione in ogni stile; in
+  `examples/kirigo` le gemme hanno le schede.
 
 ### v0.5.5
 
