@@ -211,11 +211,10 @@ func (b *Bar) integrate() {
 // the window, a double click maximizes it, and a right click opens KWin's
 // window menu (move, resize, keep above, desktops, more actions…).
 func (b *Bar) TitleBar(e ui.Element) ui.Element {
-	e = e.DragWindow()
-	if e.RightClicked() {
-		windowMenu()
-	}
-	return e
+	// The right click through ContextMenu, not RightClicked: RightClicked
+	// makes e take clicks, and MyGO moves the window only from an element
+	// that takes none. The menu built is empty, so MyGO shows none.
+	return e.DragWindow().ContextMenu(func(*ui.Menu) { windowMenu() })
 }
 
 // windowMenu opens KWin's window menu, on Plasma; tests replace it.

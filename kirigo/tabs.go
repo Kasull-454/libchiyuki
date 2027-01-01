@@ -158,7 +158,8 @@ func (a *App) tabBar(c *ui.Context, p Palette, st Style, u Units, bg ui.Color) {
 	}
 
 	closing, moving, adding := -1, [2]int{-1, -1}, false
-	ui.Row(c.Key("kirigo-tabbar")).Height(h).Shrink(0).AlignItems(ui.Stretch).Children(func() {
+	// Part of the title bar: the room beside the tabs moves the window.
+	a.bar.TitleBar(ui.Row(c.Key("kirigo-tabbar")).Height(h).Shrink(0).AlignItems(ui.Stretch)).Children(func() {
 		lined(ui.Box(c).Width(u.LargeSpacing).Shrink(0))
 		sc := ui.ScrollHorizontal(c.Key("kirigo-tabbar-scroll")).Grow(1).Shrink(1).MinWidth(0).AlignItems(ui.Stretch)
 		// A scrolling row does not narrow what it holds: the tabs share the

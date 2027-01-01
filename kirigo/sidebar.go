@@ -261,8 +261,10 @@ func (a *App) headerCenter(c *ui.Context, u Units, w float32) {
 		cw = u.GridUnit * 20
 	}
 	cw = min(cw, w-2*u.GridUnit)
-	ui.Row(c.Key("kirigo-header-center")).Absolute().Top(0).Left((w - cw) / 2).Width(cw).Height(u.HeaderHeight).
-		AlignItems(ui.Center).Justify(ui.Center).Children(func() { a.HeaderCenter(c) })
+	// Over the headers, a title bar as they are: its room moves the window.
+	row := ui.Row(c.Key("kirigo-header-center")).Absolute().Top(0).Left((w - cw) / 2).Width(cw).Height(u.HeaderHeight).
+		AlignItems(ui.Center).Justify(ui.Center)
+	a.bar.TitleBar(row).Children(func() { a.HeaderCenter(c) })
 }
 
 // sidebarBottom are the entries at the drawer's bottom: Sidebar.Bottom,

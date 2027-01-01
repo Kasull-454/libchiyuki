@@ -97,6 +97,22 @@ e.Draw(func(p *ui.Painter, r ui.Rect) {
 Era il bug di `Page.Resizable` corretto nella v0.5.5. Lo stesso vale per goroutine e callback che
 tengono un `Element`: devono tenere valori, oppure un `ui.Handle`.
 
+## ⚠ Un elemento che prende i clic non trascina la finestra
+
+`DragWindow()` rende un elemento una barra del titolo: premere e trascinare sposta la finestra, il
+doppio clic la massimizza. MyGO però lo fa solo se l'elemento **non prende anche i clic**. Basta
+chiamare su di lui `Clicked()`, `RightClicked()`, `DoubleClicked()` o `Dragged()`, o renderlo
+`Focusable` o `Selectable`,
+e la finestra non si sposta più.
+
+È successo con il clic destro che apre il menu della finestra di KWin: dalla v0.3.0 `TitleBar`
+chiamava `RightClicked()` e le intestazioni non trascinavano più. La correzione (v0.5.8) usa
+`ContextMenu(func(*ui.Menu) { … })`: la funzione gira al clic destro, e un menu senza voci MyGO non
+lo mostra.
+
+I figli interattivi (pulsanti, campi) vanno bene: prendono i clic loro, e il resto della barra
+trascina.
+
 ## Le transizioni
 
 `Transition(ui.ElementTransition{Enter: …, Exit: …})` anima l'entrata e l'uscita di un elemento. Le

@@ -495,7 +495,7 @@ avanti, un'opacità a piacere.
 ## Usarla in un'app
 
 ```sh
-go get github.com/Kasull-454/libchiyuki@v0.5.7
+go get github.com/Kasull-454/libchiyuki@v0.5.8
 ```
 
 `go mod vendor` la scarica come ogni altro modulo, quindi gli archivi delle dipendenze per COPR la
@@ -518,6 +518,14 @@ mano. Il menu globale ha bisogno del modulo appmenu di kded (`plasma-workspace`)
 del menu apre quello di MyGO.
 
 ## Note di versione
+
+### v0.5.8
+
+- Le intestazioni trascinano di nuovo la finestra (e il doppio clic la massimizza): dalla v0.3.0 il
+  clic destro per il menu della finestra di KWin le faceva prendere i clic, e MyGO non sposta la
+  finestra da un elemento che li prende. Ora il clic destro passa da `ContextMenu`, che non li
+  prende. In kiriGO si trascina anche dallo spazio libero della barra delle schede e dal centro
+  dell'intestazione (`HeaderCenter`).
 
 ### v0.5.7
 
