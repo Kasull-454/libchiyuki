@@ -1,6 +1,9 @@
 package main
 
 import (
+	"slices"
+	"strings"
+
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Kasull-454/libchiyuki/kde"
@@ -19,7 +22,7 @@ func (s *cfg) groupPage(group string) *kirigo.Page {
 			{Text: "Il file", Icon: "text-x-generic", Do: func() { s.app.Pages.PushAfter(pg, s.filePage()) }},
 		},
 		Content: func(c *ui.Context, pc *kirigo.PageContext) {
-			kirigo.InlineMessage(c, pc, kirigo.Information, "La Trasparenza si salva subito in "+prefsFile+"; le altre voci, per ora, restano in memoria.")
+			kirigo.InlineMessage(c, pc, kirigo.Information, "Le scelte si salvano subito in "+prefsFile+" e le app le mostrano come «Chiyuki MakeUp»; i pulsanti della finestra, per ora, restano in memoria.")
 			if s.dirty() {
 				kirigo.InlineMessage(c, pc, kirigo.Warning, "Ci sono modifiche non ancora salvate: le vedi in «Il file».")
 			}
@@ -238,7 +241,7 @@ func (s *cfg) filePage() *kirigo.Page {
 		Title: "Il file",
 		Key:   "file",
 		Content: func(c *ui.Context, pc *kirigo.PageContext) {
-			ui.Text(c, "Le scelte come stanno in ~/.config/"+prefsFile+": la Trasparenza è già salvata, cambiando solo la sua riga e tenendo commenti e chiavi che non conosce; le altre voci, per ora, restano in memoria.").
+			ui.Text(c, "Le scelte come stanno in ~/.config/"+prefsFile+": le scelte sono già salvate, cambiando solo la loro riga e tenendo commenti e chiavi che non conosce; i pulsanti della finestra, per ora, restano in memoria.").
 				TextColor(pc.Palette.MutedText)
 			kirigo.Card(c, pc, func() {
 				ui.Text(c, s.st.ini()).Font("monospace").TextColor(pc.Palette.ViewText)
@@ -247,27 +250,85 @@ func (s *cfg) filePage() *kirigo.Page {
 	}
 }
 
-// addPage adds an app's group by its identifier.
+// addPage adds an app's group: one of the Chiyuki apps found in the menu
+// (built with libchiyuki), one found searching the menu, or one by its
+// identifier, typed.
 func (s *cfg) addPage() *kirigo.Page {
-	var id string
-	var failed string
+	var id, query, failed string
+	if s.menu == nil {
+		s.menu = menuApps(s.readBuild)
+	}
+	add := func(id string) {
+		if s.st.addApp(id) {
+			s.show(appGroup(id))
+		} else {
+			failed = "Manca l'identificativo, o l'app c'è già."
+		}
+	}
+	// row is an app of the menu, with the button that adds it.
+	row := func(c *ui.Context, pc *kirigo.PageContext, a menuApp) {
+		ui.Row(c.Key("app-"+a.ID)).Gap(10).AlignItems(ui.Center).Padding(4, 0).Children(func() {
+			if svg := kirigo.Icon(a.Icon, 22); svg != nil {
+				ui.Image(c, svg).Size(22, 22).Shrink(0)
+			} else {
+				ui.Box(c).Size(22, 22).Shrink(0)
+			}
+			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
+				ui.Text(c, a.Name).TextColor(pc.Palette.ViewText).SingleLine().Ellipsis("…")
+				ui.Text(c, a.ID).FontSize(12).TextColor(pc.Palette.Text.Alpha(0.6)).SingleLine().Ellipsis("…")
+			})
+			if ui.Button(c.Key("add-"+a.ID), "Aggiungi").Clicked() {
+				add(a.ID)
+			}
+		})
+	}
 	return &kirigo.Page{
 		Title: "Aggiungi app",
 		Key:   "add",
 		Content: func(c *ui.Context, pc *kirigo.PageContext) {
-			ui.Text(c, "L'identificativo dell'app (Bar.AppID, se no il suo nome): le sue scelte valgono al posto di quelle di Tutte le app.").
+			ui.Text(c, "Le scelte di un'app valgono al posto di quelle di Tutte le app. Il suo identificativo è quello del suo .desktop, il suo Bar.AppID.").
 				TextColor(pc.Palette.ViewText)
 			if failed != "" {
 				kirigo.InlineMessage(c, pc, kirigo.Error, failed)
 			}
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.TextInput(c, &id).Placeholder("org.example.app").Grow(1)
-				if ui.PrimaryButton(c, "Aggiungi").Clicked() {
-					if s.st.addApp(id) {
-						s.show(appGroup(id))
-					} else {
-						failed = "Manca l'identificativo, o l'app c'è già."
+			var found []menuApp
+			for _, a := range s.menu {
+				if a.Chiyuki && !slices.Contains(s.st.apps, a.ID) {
+					found = append(found, a)
+				}
+			}
+			kirigo.Heading(c, pc, "App Chiyuki nel menu", 3)
+			if len(found) == 0 {
+				ui.Text(c, "Nessun'altra: quelle fatte con libchiyuki ci sono già tutte.").FontSize(12.5).TextColor(pc.Palette.Text.Alpha(0.65))
+			}
+			for _, a := range found {
+				row(c, pc, a)
+			}
+
+			kirigo.Heading(c, pc, "Cerca nel menu", 3)
+			ui.TextInput(c.Key("search"), &query).Placeholder("Nome o identificativo").Label("Cerca un'app del menu").FillWidth()
+			if q := strings.ToLower(strings.TrimSpace(query)); q != "" {
+				n := 0
+				for _, a := range s.menu {
+					if slices.Contains(s.st.apps, a.ID) || !strings.Contains(strings.ToLower(a.Name), q) && !strings.Contains(strings.ToLower(a.ID), q) {
+						continue
 					}
+					if n++; n > 20 {
+						ui.Text(c, "…e altre: scrivi di più.").FontSize(12.5).TextColor(pc.Palette.Text.Alpha(0.65))
+						break
+					}
+					row(c, pc, a)
+				}
+				if n == 0 {
+					ui.Text(c, "Nessuna app del menu si chiama così.").FontSize(12.5).TextColor(pc.Palette.Text.Alpha(0.65))
+				}
+			}
+
+			kirigo.Heading(c, pc, "Per identificativo", 3)
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+				ui.TextInput(c.Key("id"), &id).Placeholder("org.example.app").Grow(1)
+				if ui.PrimaryButton(c, "Aggiungi").Clicked() {
+					add(id)
 				}
 			})
 		},

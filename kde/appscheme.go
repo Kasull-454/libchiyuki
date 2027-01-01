@@ -68,6 +68,12 @@ const (
 	FromPrefs  = "chiyukiappsrc" // the user's choice for Chiyuki apps
 )
 
+// SchemeBreezeAuto is the ColorScheme of chiyukiappsrc that is Breeze as
+// light or dark as the system: Breeze Dark where Plasma's scheme is dark,
+// else Breeze (outside Plasma too). It is what a kiriGO style chosen in an
+// app's Aspetto wears until the user chooses colors.
+const SchemeBreezeAuto = "breeze-auto"
+
 // applyScheme puts the scheme chosen over Plasma's in s.
 func applyScheme(s *Settings) {
 	appScheme.Lock()
@@ -85,6 +91,14 @@ func applyScheme(s *Settings) {
 	}
 	v := s.Prefs(id).ColorScheme
 	if v == "" || strings.EqualFold(v, "plasma") {
+		return
+	}
+	if strings.EqualFold(v, SchemeBreezeAuto) { // s.Scheme is the system's yet
+		if s.Scheme.Dark() {
+			choose(BreezeDark, FromPrefs)
+		} else {
+			choose(BreezeLight, FromPrefs)
+		}
 		return
 	}
 	if n, ok := LookupScheme(v); ok {

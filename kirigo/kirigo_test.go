@@ -2,6 +2,7 @@ package kirigo
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/png"
 	"os"
@@ -82,7 +83,7 @@ func TestSnapshots(t *testing.T) {
 	aurora.BreezeNG.Variant = "aurora"
 	for _, st := range []Style{Breeze, Darkly(kde.DarklyDefaults), Aurora(aurora)} {
 		for name, w := range map[string]int{"wide": 1100, "narrow": 420, "tabs-wide": 1100, "tabs-narrow": 420,
-			"settings-main": 1100, "settings-wide": 900, "settings-narrow": 420} {
+			"settings-main": 1100, "settings-wide": 900, "settings-narrow": 420, "settings-look": 900} {
 			a := testApp()
 			if strings.HasPrefix(name, "settings") {
 				a.Settings = testSettings()
@@ -90,6 +91,10 @@ func TestSnapshots(t *testing.T) {
 				newSettingsWindow = func(*App, mygo.WindowOptions) *mygo.Window { return nil }
 				if name != "settings-main" { // the settings' window itself
 					a.OpenSettings("")
+					if name == "settings-look" { // Aspetto, with the gallery
+						a.OpenSettings(AppearanceKey)
+						a.Settings.colorMode = "custom"
+					}
 					a = a.Settings.app
 				}
 				newSettingsWindow = old
@@ -554,9 +559,10 @@ func TestMenuAtStart(t *testing.T) {
 		}
 		return r
 	}
+	a.MenuAtEnd = true // as before v0.5.10
 	tt := ui.NewTester(a.View, 1100, 600)
 	if r := at(tt, "Menu dell'applicazione"); r.X < 900 {
-		t.Errorf("without MenuAtStart the menu is at %v, want the end of the last page", r.X)
+		t.Errorf("with MenuAtEnd the menu is at %v, want the end of the last page", r.X)
 	}
 	a.MenuAtStart = true
 	menu, toggle := at(tt, "Menu dell'applicazione"), at(tt, "Riduci la barra laterale")
@@ -748,8 +754,8 @@ func testSettings() *Settings {
 					f.Row("Riapri le schede", func() { ui.Text(c, "sì") })
 				})
 			}},
-			{Title: "Aspetto", Icon: "preferences-desktop-theme", Content: func(c *ui.Context, pc *PageContext) {
-				ui.Text(c, "Schema colori")
+			{Title: "Terminale", Icon: "utilities-terminal", Content: func(c *ui.Context, pc *PageContext) {
+				ui.Text(c, "Carattere")
 			}},
 		},
 		About: About{Tagline: "Un'app di prova", Version: "1.2.3", License: "MIT",
@@ -816,12 +822,12 @@ func TestSettingsWindow(t *testing.T) {
 	if !ok || about.Y < 600 || about.Y < gen.Y {
 		t.Errorf("About entry at %+v, want it at the sidebar's bottom", about)
 	}
-	if err := tt.Click("Aspetto"); err != nil {
+	if err := tt.Click("Terminale"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("Schema colori") {
-		t.Errorf("Aspetto not shown: %v", tt.Texts())
+	if !tt.HasText("Carattere") {
+		t.Errorf("Terminale not shown: %v", tt.Texts())
 	}
 	if err := tt.Click("Informazioni"); err != nil {
 		t.Fatal(err)
@@ -897,5 +903,269 @@ func TestSettingsNoSidebarEntry(t *testing.T) {
 	tt.Frame()
 	if _, ok := tt.Find("Impostazioni & info"); ok {
 		t.Error("NoSidebarEntry left the settings' entry in the sidebar")
+	}
+}
+
+// testPrefs points chiyukiappsrc at a folder of the test's, empty, and no
+// KDE schemes installed; it returns the file.
+func testPrefs(t *testing.T) string {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
+	t.Setenv("XDG_CONFIG_DIRS", filepath.Join(dir, "none"))
+	t.Setenv("XDG_DATA_HOME", filepath.Join(dir, "data"))
+	t.Setenv("XDG_DATA_DIRS", filepath.Join(dir, "none"))
+	os.MkdirAll(filepath.Join(dir, "config"), 0o755)
+	kde.Refresh()
+	t.Cleanup(kde.Refresh)
+	return filepath.Join(dir, "config", kde.PrefsFile)
+}
+
+func TestAppearanceSection(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	file := testPrefs(t)
+	old := newSettingsWindow
+	newSettingsWindow = func(*App, mygo.WindowOptions) *mygo.Window { return nil }
+	defer func() { newSettingsWindow = old }()
+
+	a := testApp()
+	a.AppID = "kirigo-test"
+	a.Settings = testSettings()
+	a.OpenSettings("")
+	k := a.Settings.app
+	tt := ui.NewTester(k.View, 900, 900)
+	tt.Frame()
+	gen, _ := tt.Find("Generale")
+	look, ok := tt.Find("Aspetto")
+	if !ok || look.Y <= gen.Y {
+		t.Fatalf("Aspetto at %+v, want it after Generale at %+v", look, gen)
+	}
+	if err := tt.Click("Aspetto"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	for _, s := range []string{"Stile", "Trasparenza", "Pulsanti della finestra", "Schema colori", "Personalizzato", "Darkly"} {
+		if !tt.HasText(s) {
+			t.Errorf("Aspetto lacks %q: %v", s, tt.Texts())
+		}
+	}
+	if tt.HasText("Pronti") {
+		t.Error("the gallery shows while following the system")
+	}
+	read := func(key string) string {
+		v, _ := kde.ReadConfig(kde.PrefsFile).Get("App][kirigo-test", key)
+		return v
+	}
+	click := func(label string) {
+		t.Helper()
+		if err := tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+	}
+	click("Opaca")
+	if v := read("Transparency"); v != "opaque" {
+		t.Errorf("Transparency=%q after Opaca, want opaque (file %s)", v, file)
+	}
+	// A kiriGO style starts in Breeze, as light or dark as the system.
+	click("Darkly")
+	if st, cs := read("Style"), read("ColorScheme"); st != "darkly" || cs != kde.SchemeBreezeAuto {
+		t.Errorf("after Darkly: Style=%q ColorScheme=%q, want darkly and %s", st, cs, kde.SchemeBreezeAuto)
+	}
+	if !tt.HasText("Breeze, chiaro o scuro come il sistema.") {
+		t.Errorf("no note of the Breeze colors: %v", tt.Texts())
+	}
+	// Custom colors: the gallery.
+	a.Settings.colorMode = "custom"
+	tt.Frame()
+	if !tt.HasText("Pronti") || !tt.HasText("Nessuno schema colori di KDE installato.") || !tt.HasText("Importa uno schema…") {
+		t.Fatalf("no gallery with custom colors: %v", tt.Texts())
+	}
+	click("Nord")
+	if v := read("ColorScheme"); v != "nord" {
+		t.Errorf("ColorScheme=%q after the Nord tile, want nord", v)
+	}
+	// The style's "Sistema", the first of the page, takes all back.
+	click("Sistema")
+	for _, k := range []string{"Style", "ColorScheme", "Transparency", "Scale"} {
+		if v := read(k); v != "" {
+			t.Errorf("%s=%q after Sistema, want it gone", k, v)
+		}
+	}
+	if tt.HasText("Pronti") {
+		t.Error("the gallery stays after Sistema")
+	}
+	// An imported .colors file has its own tile.
+	imported, _ := filepath.Abs("../kde/testdata/BreezeDark.colors")
+	kde.WritePref("App][kirigo-test", "ColorScheme", imported)
+	a.Settings.colorMode = "custom"
+	tt.Frame()
+	if !tt.HasText("Importato") {
+		t.Errorf("no tile of the imported scheme: %v", tt.Texts())
+	}
+	// An app without it.
+	a.Settings.NoAppearance = true
+	tt.Frame()
+	if tt.HasText("Aspetto") {
+		t.Error("NoAppearance left Aspetto in")
+	}
+}
+
+func TestStandardMenu(t *testing.T) {
+	a := testApp()
+	labels := func(m *mygo.Menu) []string {
+		var out []string
+		for _, it := range m.Items() {
+			s := it.Label + ":"
+			for _, sub := range it.Submenu {
+				if sub.Label != "" {
+					s += sub.Label + "|"
+				}
+			}
+			out = append(out, s)
+		}
+		return out
+	}
+	plain := labels(a.StandardMenu(MenuItems{File: []*mygo.MenuItem{{Label: "Apri"}}}))
+	if want := []string{"File:Apri|Esci|", "Visualizza:Schermo intero|"}; !slices.Equal(plain, want) {
+		t.Errorf("without settings: %v, want %v", plain, want)
+	}
+	a.Settings = testSettings()
+	a.Sidebar.Collapsible = true
+	full := labels(a.StandardMenu(MenuItems{View: []*mygo.MenuItem{{Label: "Formule"}}}))
+	want := []string{"File:Impostazioni…|Esci|", "Visualizza:Formule|Riduci o estendi la barra laterale|Schermo intero|", "Aiuto:Informazioni su Prova|"}
+	if !slices.Equal(full, want) {
+		t.Errorf("with settings: %v, want %v", full, want)
+	}
+	// "Informazioni su" opens the About page.
+	old := newSettingsWindow
+	newSettingsWindow = func(*App, mygo.WindowOptions) *mygo.Window { return nil }
+	defer func() { newSettingsWindow = old }()
+	m := a.StandardMenu(MenuItems{})
+	help := m.Items()[len(m.Items())-1].Submenu
+	help[len(help)-1].Click(nil, nil)
+	if a.Settings.current != AboutKey {
+		t.Errorf("Informazioni su opened %q", a.Settings.current)
+	}
+}
+
+func TestSidebarRemembered(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	file := testPrefs(t)
+	os.WriteFile(file, []byte("[App][kirigo-test]\nSidebarCollapsed=true\n"), 0o644)
+	kde.Refresh()
+	a := testApp()
+	a.AppID = "kirigo-test"
+	a.Sidebar.Collapsible = true
+	tt := ui.NewTester(a.View, 1100, 600)
+	tt.Frame()
+	if !a.Sidebar.Collapsed {
+		t.Error("the sidebar collapsed in chiyukiappsrc opened expanded")
+	}
+	a.Sidebar.Toggle()
+	tt.Frame() // no window: nothing written
+	if b, _ := os.ReadFile(file); !strings.Contains(string(b), "SidebarCollapsed=true") {
+		t.Errorf("a test wrote chiyukiappsrc: %s", b)
+	}
+	b := testApp()
+	b.AppID = "kirigo-test"
+	b.Sidebar = Sidebar{Collapsible: true, NoRemember: true}
+	ui.NewTester(b.View, 1100, 600).Frame()
+	if b.Sidebar.Collapsed {
+		t.Error("NoRemember read chiyukiappsrc")
+	}
+}
+
+func TestNotifyAndAsk(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	a := testApp()
+	tt := ui.NewTester(a.View, 1100, 600)
+	tt.Frame()
+	a.Notify("Fatto")
+	a.NotifyError(errors.New("Qualcosa non va"))
+	tt.Frame()
+	if !tt.HasText("Fatto") || !tt.HasText("Qualcosa non va") {
+		t.Errorf("messages not shown: %v", tt.Texts())
+	}
+	done := 0
+	a.Ask(Confirm{Title: "Eliminare la fattura?", Text: "Non si può annullare.", Action: "Elimina", Danger: true, Do: func() { done++ }})
+	tt.Frame()
+	if !tt.HasText("Eliminare la fattura?") {
+		t.Fatalf("no question: %v", tt.Texts())
+	}
+	if err := tt.Click("Indietro"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if done != 0 || a.asking != nil {
+		t.Errorf("Indietro: done %d, asking %v", done, a.asking)
+	}
+	a.Ask(Confirm{Title: "Eliminare la fattura?", Action: "Elimina", Do: func() { done++ }})
+	tt.Frame()
+	if err := tt.Click("Elimina"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if done != 1 || a.asking != nil {
+		t.Errorf("Elimina: done %d", done)
+	}
+}
+
+func TestTaskCardAndFolderField(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	home, _ := os.UserHomeDir()
+	canceled := 0
+	a := &App{Title: "Prova"}
+	a.Pages.Push(&Page{Title: "Pagina", Content: func(c *ui.Context, pc *PageContext) {
+		TaskCard(c, pc, Task{Title: "Sincronizzo", Detail: "3 di 10", Progress: 0.3, OnCancel: func() { canceled++ }})
+		FormLayout(c, pc, func(f *Form) {
+			f.Setting("Cartella", "Dove stanno i file.", func() {
+				FolderField(c, pc, "out", filepath.Join(home, "Documenti"), "Scegli la cartella", nil)
+			})
+		})
+	}})
+	tt := ui.NewTester(a.View, 900, 600)
+	tt.Frame()
+	for _, s := range []string{"Sincronizzo", "3 di 10", "~/Documenti", "Scegli…", "Dove stanno i file."} {
+		if !tt.HasText(s) {
+			t.Errorf("lacks %q: %v", s, tt.Texts())
+		}
+	}
+	if err := tt.Click("Annulla"); err != nil || canceled != 1 {
+		t.Errorf("Annulla: %v, canceled %d", err, canceled)
+	}
+}
+
+// TestAppearanceManagedByMakeUp: what Chiyuki MakeUp chose for every app
+// ([General]) shows in an app's Aspetto, as its first choice.
+func TestAppearanceManagedByMakeUp(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	file := testPrefs(t)
+	os.WriteFile(file, []byte("[General]\nStyle=darkly\nScale=l\nTransparency=opaque\n"), 0o644)
+	kde.Refresh()
+	old := newSettingsWindow
+	newSettingsWindow = func(*App, mygo.WindowOptions) *mygo.Window { return nil }
+	defer func() { newSettingsWindow = old }()
+	a := testApp()
+	a.AppID = "kirigo-test"
+	a.Settings = testSettings()
+	a.OpenSettings(AppearanceKey)
+	tt := ui.NewTester(a.Settings.app.View, 900, 900)
+	tt.Frame()
+	texts := strings.Join(tt.Texts(), "|")
+	for _, want := range []string{
+		"Chiyuki MakeUp",
+		"Gestito da Chiyuki MakeUp, per tutte le app Chiyuki: Darkly",
+		"Gestito da Chiyuki MakeUp, per tutte le app Chiyuki: L",
+		"Gestito da Chiyuki MakeUp, per tutte le app Chiyuki: Opaca",
+	} {
+		if !strings.Contains(texts, want) {
+			t.Errorf("no %q in %s", want, texts)
+		}
+	}
+	// The app's own choice wins, and its note is the app's.
+	kde.WritePref("App][kirigo-test", "Style", "aurora")
+	tt.Frame()
+	if strings.Contains(strings.Join(tt.Texts(), "|"), "per tutte le app Chiyuki: Darkly") {
+		t.Error("the app's own style still says Chiyuki MakeUp's")
 	}
 }

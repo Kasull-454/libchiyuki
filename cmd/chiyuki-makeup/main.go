@@ -2,8 +2,9 @@
 // editor of chiyukiappsrc, the choices the libchiyuki apps share: it reads
 // the file, lets the user change [General] and each app's group, shows
 // where each value comes from, previews it, and shows the file. The
-// Transparency writes to the file at once (kde.WritePref); the other
-// choices, for now, stay in memory.
+// choices with options write to the file at once (kde.WritePref), and the
+// apps' Aspetto shows them as "Chiyuki MakeUp"; the window buttons'
+// letters, for now, stay in memory.
 package main
 
 import (
@@ -35,10 +36,14 @@ type cfg struct {
 	saved string // the file as read, to tell the changes
 	group string // the group shown
 	note  string // a message for the group shown, cleared on leaving it
+	// menu are the menu's apps, read once "Aggiungi app" shows; readBuild
+	// tells a program built with libchiyuki (isChiyuki; tests fake it).
+	menu      []menuApp
+	readBuild func(path string) bool
 }
 
 func newCfg() *cfg {
-	s := &cfg{st: load()}
+	s := &cfg{st: load(), readBuild: isChiyuki}
 	s.saved = s.st.ini()
 	s.app.Title = name
 	s.app.AppID = AppID

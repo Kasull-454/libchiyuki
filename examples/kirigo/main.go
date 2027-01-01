@@ -196,8 +196,10 @@ func (d *demo) menu() *mygo.Menu {
 			d.app.Window.Invalidate()
 		}
 	}
-	return mygo.NewMenu([]*mygo.MenuItem{
-		{Label: "File", Submenu: []*mygo.MenuItem{
+	// kiriGO's standard menu: Impostazioni…, Esci, the sidebar, full
+	// screen and Informazioni su are its own; these are the demo's.
+	return d.app.StandardMenu(kirigo.MenuItems{
+		File: []*mygo.MenuItem{
 			// The tabs' shortcuts are the app's: kiriGO's bar has methods.
 			{Label: "Nuova scheda", Accelerator: "CmdOrCtrl+T", Click: func(it *mygo.MenuItem, w *mygo.Window) { d.newTab(); refresh(it, w) }},
 			{Label: "Chiudi la scheda", Accelerator: "CmdOrCtrl+W", Click: func(it *mygo.MenuItem, w *mygo.Window) { d.tabs.Close(d.tabs.Active); refresh(it, w) }},
@@ -207,13 +209,8 @@ func (d *demo) menu() *mygo.Menu {
 			{Label: "Torna alle gemme", Accelerator: "CmdOrCtrl+Home", Click: func(*mygo.MenuItem, *mygo.Window) {
 				d.app.Drawer[0].Do()
 			}},
-			{Label: "Impostazioni…", Accelerator: "CmdOrCtrl+,", Click: func(*mygo.MenuItem, *mygo.Window) {
-				d.app.OpenSettings("")
-			}},
-			mygo.Separator(),
-			{Role: mygo.RoleQuit},
-		}},
-		{Label: "Visualizza", Submenu: []*mygo.MenuItem{
+		},
+		View: []*mygo.MenuItem{
 			{ID: "formulas", Label: "Mostra le formule", Type: mygo.MenuItemCheckbox, Checked: d.formulas,
 				Click: func(it *mygo.MenuItem, w *mygo.Window) { d.formulas = it.Checked; refresh(it, w) }},
 			mygo.Separator(),
@@ -221,12 +218,7 @@ func (d *demo) menu() *mygo.Menu {
 				Click: func(it *mygo.MenuItem, w *mygo.Window) { d.compact = false; refresh(it, w) }},
 			{ID: "compact", Label: "Schede compatte", Type: mygo.MenuItemRadio, Checked: d.compact,
 				Click: func(it *mygo.MenuItem, w *mygo.Window) { d.compact = true; refresh(it, w) }},
-			mygo.Separator(),
-			{Role: mygo.RoleToggleFullScreen},
-		}},
-		{Label: "Aiuto", Submenu: []*mygo.MenuItem{
-			{Label: "Informazioni su Chiyuki", Click: func(*mygo.MenuItem, *mygo.Window) { d.app.OpenSettings(kirigo.AboutKey) }},
-		}},
+		},
 	})
 }
 
@@ -251,6 +243,8 @@ func (d *demo) syncMenu() {
 func main() {
 	d := &demo{formulas: true, section: "home"}
 	d.app.Title = "Chiyuki"
+	d.app.AppID = "kirigo-example" // its group in chiyukiappsrc: Aspetto, the sidebar collapsed
+	d.app.Sidebar = kirigo.Sidebar{Collapsible: true, ToggleAt: kirigo.ToggleHeader}
 	d.setupTabs()
 	d.app.Tabs = &d.tabs
 	d.app.Pages.Push(d.home())

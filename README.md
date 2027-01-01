@@ -289,6 +289,32 @@ Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove voglio
   `OnClose`. `Sidebar.Bottom` sono altre voci in fondo alla barra laterale, sopra quella delle
   impostazioni. Con `NoSidebarEntry` la voce non c'è, e le impostazioni si aprono solo dal menu
   dell'app: per una barra laterale che serve solo a navigare.
+- **Aspetto**, la sezione standard delle impostazioni, dopo la prima dell'app («Generale»), come in
+  SiC-tty. **Stile**: «Sistema» rimette tutto come il sistema (stile, colori, pulsanti,
+  trasparenza); Breeze, Darkly o Aurora sono gli stili di kiriGO, che partono con i colori di Breeze
+  chiari o scuri come il sistema (`ColorScheme=breeze-auto`, `kde.SchemeBreezeAuto`; chiari fuori da
+  Plasma). Poi lingua (se l'app è scritta in più lingue), **pulsanti della finestra** (Sistema o
+  Personalizzato, con S, M, L, XL), trasparenza e **colori** (Sistema o Personalizzato): i pallini
+  dello schema in uso e, personalizzati, la galleria degli schemi pronti, di quelli KDE installati e
+  di quello importato con «Importa uno schema…» (un file `.colors`). Le scelte vanno nel gruppo
+  dell'app di `chiyukiappsrc` (`Style`, `Language`, `Scale`, `Transparency`, `ColorScheme`);
+  «Sistema» toglie la chiave. Dove Chiyuki MakeUp ha scelto per tutte le app (`[General]`), la prima
+  scelta si chiama «Chiyuki MakeUp» e la nota dice cosa ha scelto. `Settings.Appearance` aggiunge le righe
+  dell'app sotto quelle standard (i colori di un terminale), `NoAppearance` la toglie;
+  `AppearanceKey` la apre da `OpenSettings`.
+- `App.StandardMenu(MenuItems{File, Edit, View, Help})`: il menu di ogni app kiriGO, con le voci
+  dell'app per prime: File con «Impostazioni…» (Ctrl+,) ed «Esci» (Ctrl+Q), Visualizza con «Riduci o
+  estendi la barra laterale» (Ctrl+B) e «Schermo intero» (F11), Aiuto con «Informazioni su Nome».
+- Componenti per le impostazioni e le pagine: `Form.Setting(etichetta, descrizione, controllo)`, la
+  riga con la descrizione sotto; `Segmented`, la scelta fra poche voci; `FolderField`, una cartella
+  scelta con il selettore del sistema invece di un campo da scrivere; `TaskCard`, un'operazione
+  lunga con la rotella, l'avanzamento e «Annulla»; `App.Ask(Confirm{…})`, la domanda prima di
+  un'azione che non si annulla, con «Indietro» e il pulsante dell'azione; `App.Notify` e
+  `App.NotifyError`, gli avvisi a comparsa.
+- La barra laterale riducibile si ricorda da sola se era ridotta (`[App][id] SidebarCollapsed` in
+  `chiyukiappsrc`); `Sidebar.NoRemember` lascia la cosa all'app.
+- Regola per le app: niente colori, caratteri, spaziature o raggi scritti a mano, e niente MyGO
+  diretto dove kiriGO ha già il pezzo: `Palette`, `Units`, `Style` e i componenti qui sopra.
 - `App.Tabs` (`*TabBar`): la barra delle schede sotto l'intestazione della vista principale, la prima
   pagina della fila, larga quanto lei; le pagine accanto non ce l'hanno. Intestazione e schede sono
   una barra sola (stesso colore e opacità, la riga di separazione sotto le schede), la scheda scelta
@@ -336,7 +362,7 @@ Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove voglio
   all'inizio dell'intestazione della prima pagina, in alto a sinistra accanto alla barra laterale,
   anche se la disposizione di KWin ha la `N` (che `Bar.NoAppMenuButton` toglie dai pulsanti della
   finestra); con `Sidebar.ToggleAt: ToggleHeader` in alto a sinistra della barra laterale resta il
-  pulsante che la riduce. Con `App.MenuAlwaysAtStart` il pulsante del menu è **sempre** il primo
+  pulsante che la riduce. Dalla v0.5.10 è il comportamento predefinito (`MenuAtEnd` torna al vecchio); con `App.MenuAlwaysAtStart` il pulsante del menu è **sempre** il primo
   dell'intestazione della vista principale (la prima pagina mostrata): a finestra larga o stretta,
   con la barra laterale aperta, ridotta o chiusa, prima della freccia indietro; mai fra i pulsanti
   della finestra (`N`) né nella barra laterale. A finestra stretta il pulsante del cassetto viene
@@ -352,16 +378,22 @@ go run ./examples/kirigo    # demo: gemme, impostazioni, informazioni, con un me
 ## Chiyuki MakeUp (`cmd/chiyuki-makeup`, era kiriGO-cfg)
 
 L'editor delle preferenze comuni delle app libchiyuki (`chiyukiappsrc`): mostra nel cassetto «Tutte le
-app» (`[General]`), un'app per ogni gruppo e «Aggiungi app…». Ogni pagina ha le scelte divise per
+app» (`[General]`), un'app per ogni gruppo e «Aggiungi app…», che trova da solo le app Chiyuki del
+menu (i programmi Go costruiti con libchiyuki, dalle informazioni di build che Go scrive
+nell'eseguibile), cerca fra le altre app del menu per nome, o prende un identificativo scritto a
+mano; l'identificativo è il nome del `.desktop`, che nelle app Chiyuki è il loro `AppID`. Ogni pagina ha le scelte divise per
 sezione (Aspetto, Icone, Pulsanti della finestra, Menu): la prima voce di ognuna è quello che si
 eredita e da dove («Eredita: Darkly (da Tutte le app)», «Come in KDE»). Per i pulsanti si scelgono
 «Personalizzati» e si scrivono le lettere di KWin, controllate. «Anteprima» mostra una scheda nello
 stile scelto e una barra del titolo con i pulsanti; «Il file» mostra le scelte come stanno nel file.
 
-**La Trasparenza si salva subito** (`Transparency=system|opaque`, o nessuna chiave per «Eredita»), con
-`kde.WritePref`: le app aperte la seguono al loro frame dopo. Sotto la voce dice quella in uso in
-Chiyuki MakeUp e da dove viene, e «vale dal prossimo avvio» dove una finestra nata opaca deve tornare
-traslucida. Le altre voci, per ora, restano in memoria. Gli stili disponibili vengono da
+**Le scelte si salvano subito** (Stile, Trasparenza, Grandezza dei pulsanti, Icone, Colori delle
+icone, Menu globale; nessuna chiave per «Eredita»), con `kde.WritePref`: le app aperte le seguono al
+loro frame dopo, e nella loro sezione Aspetto la prima scelta diventa «Chiyuki MakeUp», con la nota
+«Gestito da Chiyuki MakeUp, per tutte le app Chiyuki: …». Sotto la Trasparenza la voce dice quella in
+uso in Chiyuki MakeUp e da dove viene, e «vale dal prossimo avvio» dove una finestra nata opaca deve
+tornare traslucida. Le lettere dei pulsanti della finestra, per ora, restano in memoria: lì un valore
+vuoto («nessuno») non è una chiave tolta. Gli stili disponibili vengono da
 `kirigo.Styles`; Chiyuki compare come «in arrivo» finché kiriGO non lo ha. Il suo AppID, e quindi il
 suo gruppo in `chiyukiappsrc`, è `chiyuki-makeup`.
 
@@ -501,7 +533,7 @@ avanti, un'opacità a piacere.
 ## Usarla in un'app
 
 ```sh
-go get github.com/Kasull-454/libchiyuki@v0.5.9
+go get github.com/Kasull-454/libchiyuki@v0.5.10
 ```
 
 `go mod vendor` la scarica come ogni altro modulo, quindi gli archivi delle dipendenze per COPR la
@@ -524,6 +556,27 @@ mano. Il menu globale ha bisogno del modulo appmenu di kded (`plasma-workspace`)
 del menu apre quello di MyGO.
 
 ## Note di versione
+
+### v0.5.10
+
+- kiriGO fa da solo quello che ogni app rifaceva a mano:
+  - la sezione **Aspetto** delle impostazioni: stile (Sistema o uno di kiriGO, con i colori di Breeze
+    come il sistema), lingua, pulsanti della finestra, trasparenza e colori con i pallini, la
+    galleria degli schemi e «Importa uno schema…»; quello che sceglie Chiyuki MakeUp per tutte le app
+    appare come «Chiyuki MakeUp» (`AppearanceKey`, `Settings.Appearance`, `NoAppearance`);
+  - il menu standard (`App.StandardMenu`, `MenuItems`);
+  - il menu dell'app sempre primo nell'intestazione della vista principale, ora di serie
+    (`MenuAtEnd` per il vecchio posto);
+  - la barra laterale ridotta che si ricorda (`Sidebar.NoRemember` per non farlo).
+- `kde.SchemeBreezeAuto` (`ColorScheme=breeze-auto`): Breeze chiaro o scuro come il sistema.
+- Chiyuki MakeUp salva subito tutte le scelte con le opzioni, non più solo la Trasparenza.
+- Chiyuki MakeUp: «Aggiungi app…» trova da solo le app Chiyuki del menu e cerca fra le altre.
+- Componenti nuovi: `Form.Setting`, `Segmented`, `FolderField`, `TaskCard` e `Task`, `App.Ask` e
+  `Confirm`, `App.Notify` e `App.NotifyError`.
+- **Da controllare nelle app** che passano alla v0.5.10:
+  - a finestra stretta il pulsante del cassetto ha l'icona `sidebar-expand` se l'app ha un menu;
+  - le impostazioni hanno una sezione Aspetto in più;
+  - chi salvava da sé la barra ridotta con `OnToggle` può toglierlo, o mettere `NoRemember`.
 
 ### v0.5.9
 

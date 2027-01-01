@@ -28,8 +28,10 @@ type key struct {
 	options []option
 	// soon are values kiriGO does not have yet: shown, not usable.
 	soon map[string]bool
-	// writes saves the key in the file at once (kde.WritePref); the other
-	// keys stay in memory, for now.
+	// writes saves the key in the file at once (kde.WritePref): every key
+	// with options. The keys of button letters stay in memory, for now:
+	// for them an empty value ("HiddenButtons=") is not an unset one, and
+	// WritePref takes "" for unset.
 	writes bool
 }
 
@@ -67,19 +69,19 @@ func styleOptions() []option {
 
 // keys are the choices, in the order of the page and of the file.
 var keys = []key{
-	{name: "Style", label: "Stile", section: "Aspetto", options: styleOptions(), soon: map[string]bool{"chiyuki": true}},
+	{name: "Style", label: "Stile", section: "Aspetto", writes: true, options: styleOptions(), soon: map[string]bool{"chiyuki": true}},
 	{name: "Transparency", label: "Trasparenza", section: "Aspetto", writes: true, options: []option{
 		{"system", "Di sistema"}, {"opaque", "Opaca"}}},
-	{name: "Scale", label: "Grandezza dei pulsanti", section: "Aspetto", options: []option{
+	{name: "Scale", label: "Grandezza dei pulsanti", section: "Aspetto", writes: true, options: []option{
 		{"s", "Piccoli"}, {"m", "Medi"}, {"l", "Grandi"}, {"xl", "Molto grandi"}}},
-	{name: "Icons", label: "Icone", section: "Icone", options: []option{
+	{name: "Icons", label: "Icone", section: "Icone", writes: true, options: []option{
 		{"theme", "Dal tema"}, {"chiyuki", "Di Chiyuki"}}},
-	{name: "ThemeColors", label: "Colori delle icone", section: "Icone", options: []option{
+	{name: "ThemeColors", label: "Colori delle icone", section: "Icone", writes: true, options: []option{
 		{"decoration", "Come la decorazione"}, {"recolor", "Del colore del testo"}, {"own", "I loro colori"}}},
 	{name: "ButtonsOnLeft", label: "A sinistra", section: "Pulsanti della finestra"},
 	{name: "ButtonsOnRight", label: "A destra", section: "Pulsanti della finestra"},
 	{name: "HiddenButtons", label: "Nascosti", section: "Pulsanti della finestra"},
-	{name: "GlobalMenu", label: "Menu globale", section: "Menu", options: []option{
+	{name: "GlobalMenu", label: "Menu globale", section: "Menu", writes: true, options: []option{
 		{"true", "Sì"}, {"false", "No"}}},
 }
 

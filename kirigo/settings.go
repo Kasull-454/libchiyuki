@@ -3,6 +3,8 @@ package kirigo
 import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/Kasull-454/libchiyuki/kde"
 )
 
 // Settings is the app's settings, the same in every kiriGO app: an entry
@@ -17,9 +19,15 @@ type Settings struct {
 	// app's menu alone (OpenSettings), for an app whose sidebar only
 	// navigates its views.
 	NoSidebarEntry bool
-	// Sections are the app's sections, in their order: "Generale" first,
-	// then "Aspetto", then the app's own, as the Chiyuki apps have them.
+	// Sections are the app's sections, in their order. kiriGO puts its
+	// own "Aspetto" (AppearanceKey) after the first, as "Generale" comes
+	// first in the Chiyuki apps, then "Aspetto", then the others.
 	Sections []SettingsSection
+	// NoAppearance leaves kiriGO's Aspetto out; Appearance builds the
+	// app's own rows after its standard ones (as a terminal's colors), in
+	// the same form.
+	NoAppearance bool
+	Appearance   func(c *ui.Context, pc *PageContext, f *Form)
 	// About is the last section, at the sidebar's bottom.
 	About About
 	// Width and Height are the window's first size: 0 is 900 and 660. The
@@ -30,9 +38,14 @@ type Settings struct {
 	OnClose func()
 
 	current string
-	app     *App
-	win     *mygo.Window
-	pages   map[string]*Page
+	// colorMode and scaleMode are the Aspetto section's choices of colors
+	// and of the window buttons ("system" or "custom"); installed the KDE
+	// schemes, read once the window opens.
+	colorMode, scaleMode string
+	installed []kde.NamedScheme
+	app       *App
+	win       *mygo.Window
+	pages     map[string]*Page
 }
 
 // SettingsSection is a section of the settings: an entry of the window's
@@ -124,6 +137,9 @@ func (a *App) OpenSettings(key string) {
 		s.current = key
 	}
 	k := a.settingsApp()
+	if s.win == nil { // a window anew: the choices as the files have them now
+		s.colorMode, s.scaleMode, s.installed = "", "", nil
+	}
 	if s.win != nil {
 		s.win.Focus()
 		s.win.Invalidate()
@@ -196,19 +212,20 @@ func (a *App) syncSettings() {
 	k := s.app
 	words := settingsTexts()
 	cur := s.current
+	sections := a.settingsSections()
 	found := cur == AboutKey
-	for _, sec := range s.Sections {
+	for _, sec := range sections {
 		found = found || sec.key() == cur
 	}
 	if !found {
 		cur = AboutKey
-		if len(s.Sections) > 0 {
-			cur = s.Sections[0].key()
+		if len(sections) > 0 {
+			cur = sections[0].key()
 		}
 		s.current = cur
 	}
 	k.Drawer = k.Drawer[:0]
-	for _, sec := range s.Sections {
+	for _, sec := range sections {
 		key := sec.key()
 		k.Drawer = append(k.Drawer, Action{
 			Key: "kirigo-settings-" + key, Text: sec.Title, Icon: sec.Icon, Checked: key == cur,
@@ -230,7 +247,7 @@ func (a *App) syncSettings() {
 	if cur == AboutKey {
 		pg.Title, pg.Content, pg.Bare = words.about, a.aboutPage, false
 	} else {
-		for _, sec := range s.Sections {
+		for _, sec := range sections {
 			if sec.key() == cur {
 				pg.Title, pg.Content, pg.Bare = sec.Title, sec.Content, sec.Bare
 			}
@@ -239,6 +256,24 @@ func (a *App) syncSettings() {
 	if k.Pages.Top() != pg {
 		k.Pages.ReplaceAll(pg)
 	}
+}
+
+// settingsSections are the sections in the window's sidebar: the app's,
+// with kiriGO's Aspetto after the first.
+func (a *App) settingsSections() []SettingsSection {
+	s := a.Settings
+	if s.NoAppearance {
+		return s.Sections
+	}
+	out := make([]SettingsSection, 0, len(s.Sections)+1)
+	if len(s.Sections) > 0 {
+		out = append(out, s.Sections[0])
+	}
+	out = append(out, a.appearanceSection())
+	if len(s.Sections) > 1 {
+		out = append(out, s.Sections[1:]...)
+	}
+	return out
 }
 
 // aboutPage is the About section: the app's icon, name, tagline and

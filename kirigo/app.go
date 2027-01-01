@@ -3,6 +3,7 @@ package kirigo
 import (
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -214,19 +215,26 @@ type App struct {
 	// header. Its shortcuts work while it is hidden. Set it before
 	// NewWindow, or call SetMenu.
 	Menu *mygo.Menu
+	// MenuAtEnd puts the app's menu button back where it was before
+	// v0.5.10: at the end of the last page's header, or among the window's
+	// buttons where KWin's layout has "N". By default it is first in the
+	// header of the main view, the first page shown, wide or narrow, with
+	// the sidebar expanded, collapsed or closed; never among the window's
+	// buttons nor in the sidebar. Where the window is narrow the drawer's
+	// button comes after it, with its own icon (sidebar-expand), so the two
+	// are not the same three lines.
+	MenuAtEnd bool
+	// MenuAtStart, with MenuAtEnd, puts the menu button at the start where
+	// the window is wide alone; MenuAlwaysAtStart, the default now, wins
+	// over MenuAtEnd. They are for the apps made before v0.5.10.
+	//
 	// MenuAtStart puts the app's menu button, where the window is wide, at
 	// the start of the first page's header, the top left of the pages
 	// beside the sidebar, also where KWin's layout has it among the
 	// window's buttons ("N"); with Sidebar.ToggleAt ToggleHeader the
 	// sidebar's top left has the collapse button. Where the window is
 	// narrow it stays where it is without.
-	MenuAtStart bool
-	// MenuAlwaysAtStart keeps the app's menu button first in the header of
-	// the main view, the first page shown: wide or narrow, with the sidebar
-	// expanded, collapsed or closed. It is never among the window's buttons
-	// ("N") and never in the sidebar. Where the window is narrow the
-	// drawer's button comes after it, with its own icon (sidebar-expand),
-	// so the two are not the same three lines.
+	MenuAtStart       bool
 	MenuAlwaysAtStart bool
 	// Window is the window, once NewWindow made it (or the app set it).
 	Window *mygo.Window
@@ -255,6 +263,14 @@ type App struct {
 	drawerOpen bool
 	// firstShown is the first page the row shows, this frame.
 	firstShown int
+	// toasts are the messages to show (Notify), asking the question over
+	// the window (Ask).
+	toastMu sync.Mutex
+	toasts  []ui.Toast
+	asking  *Confirm
+	// collapsedRead tells that the sidebar's collapse was read from
+	// chiyukiappsrc, collapsedKept what it has there.
+	collapsedRead, collapsedKept bool
 	// resizing is the page whose handle the pointer drags.
 	resizing *Page
 	bar      controls.Bar
@@ -290,6 +306,9 @@ func (a *App) NewWindow(o mygo.WindowOptions) *mygo.Window {
 	}
 	if o.Content == nil {
 		o.Content = ui.View(a.View) // an app's own view calls a.View in it
+	}
+	if l := a.pref(prefLanguage); l != "" { // the language chosen in Aspetto
+		mygo.App.SetLocale(l)
 	}
 	o.Frameless = true
 	o.AutoHideMenuBar = true
@@ -371,9 +390,12 @@ func (a *App) View(c *ui.Context) {
 	if a.Frame != nil {
 		a.Frame(c)
 	}
+	defer a.confirmDialog(c, p, st, u) // over the app's overlay
 	if a.Overlay != nil {
 		defer a.Overlay(c)
 	}
+	a.showToasts(c)
+	a.keepCollapsed()
 
 	var win controls.Window
 	if a.Window != nil {
@@ -520,7 +542,7 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 		tabs := a.Tabs != nil && len(a.Tabs.Tabs) > 0 && i == 0
 		a.header(c, p, st, u, headerBg, left, right, !tabs, func() {
 			atStart := a.menuAtStart(wide)
-			if a.MenuAlwaysAtStart && i == a.firstShown {
+			if a.menuAlways() && i == a.firstShown {
 				a.appMenuButton(c, p, st, u) // first, before the back and drawer buttons
 			}
 			if back {
@@ -529,14 +551,14 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 				}
 			} else if menu {
 				icon, label := "application-menu", "Menu"
-				if a.MenuAlwaysAtStart {
+				if a.menuAlways() && a.Menu != nil {
 					icon, label = "sidebar-expand", drawerLabel()
 				}
 				if a.iconButton(c, p, st, u, icon, label).Clicked() {
 					a.drawerOpen = !a.drawerOpen
 				}
 			}
-			if atStart && !a.MenuAlwaysAtStart && i == a.firstShown {
+			if atStart && !a.menuAlways() && i == a.firstShown {
 				a.appMenuButton(c, p, st, u)
 			}
 			a.actions(c, p, st, u, pg, pg.Leading, "lead")
@@ -583,13 +605,17 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 	})
 }
 
+// menuAlways reports whether the app's menu button is always first in the
+// main view's header: unless MenuAtEnd.
+func (a *App) menuAlways() bool { return !a.MenuAtEnd || a.MenuAlwaysAtStart }
+
 // menuAtStart reports whether the app's menu button goes at the start of
-// the first page's header: always with MenuAlwaysAtStart, where the
-// window is wide with MenuAtStart.
-func (a *App) menuAtStart(wide bool) bool { return a.MenuAlwaysAtStart || a.MenuAtStart && wide }
+// the first page's header: always (menuAlways), else where the window is
+// wide with MenuAtStart.
+func (a *App) menuAtStart(wide bool) bool { return a.menuAlways() || a.MenuAtStart && wide }
 
 // drawerLabel is the narrow window's drawer button's text, where the app's
-// menu has the three lines (MenuAlwaysAtStart).
+// menu has the three lines (menuAlways).
 func drawerLabel() string {
 	if english() {
 		return "Show sidebar"

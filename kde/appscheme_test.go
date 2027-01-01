@@ -207,3 +207,32 @@ func TestTransparencyPrecedence(t *testing.T) {
 		t.Errorf("ParseTransparency: %v %v", tr, ok)
 	}
 }
+
+func TestSchemeBreezeAuto(t *testing.T) {
+	config := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", config)
+	t.Setenv("XDG_CONFIG_DIRS", t.TempDir())
+	t.Setenv("XDG_CURRENT_DESKTOP", "KDE")
+	write := func(name, data string) {
+		if err := os.WriteFile(filepath.Join(config, name), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(kde.PrefsFile, "[General]\nColorScheme=breeze-auto\n")
+	dark, _ := os.ReadFile("testdata/BreezeDark.colors")
+	write("kdeglobals", string(dark))
+	kde.Refresh()
+	if s := kde.Current(); s.Scheme.Name != "Breeze Dark" || s.SchemeFrom != kde.FromPrefs {
+		t.Errorf("dark system: %q from %s, want Breeze Dark", s.Scheme.Name, s.SchemeFrom)
+	}
+	write("kdeglobals", "[General]\nColorScheme=BreezeLight\n")
+	kde.Refresh()
+	if s := kde.Current(); s.Scheme.Name != "Breeze" {
+		t.Errorf("light system: %q, want Breeze", s.Scheme.Name)
+	}
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	kde.Refresh()
+	if s := kde.Current(); s.Scheme.Name != "Breeze" {
+		t.Errorf("outside Plasma: %q, want Breeze (light)", s.Scheme.Name)
+	}
+}

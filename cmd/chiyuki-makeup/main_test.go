@@ -54,7 +54,7 @@ func TestModel(t *testing.T) {
 }
 
 func TestMemoryKeysWriteNothing(t *testing.T) {
-	text := "[General]\nScale=m\n"
+	text := "[General]\nButtonsOnLeft=X\n"
 	setup(t, text)
 	s := newCfg()
 	tt := ui.NewTester(s.app.View, 1100, 640)
@@ -65,7 +65,7 @@ func TestMemoryKeysWriteNothing(t *testing.T) {
 			t.Errorf("no %q in %s", want, texts)
 		}
 	}
-	s.change(general, keyNamed("Scale"), nil)
+	s.change(general, keyNamed("ButtonsOnLeft"), nil)
 	tt.Frame()
 	if !s.dirty() {
 		t.Error("a change is not dirty")
@@ -147,5 +147,56 @@ func TestPreviewOpens(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(tt.Texts(), "|"), "Anteprima: Tutte le app") {
 		t.Errorf("no preview: %v", tt.Texts())
+	}
+}
+
+// TestAddFindsMenuApps: "Aggiungi app" lists the menu's Chiyuki apps,
+// searches the others, and adds one with a click.
+func TestAddFindsMenuApps(t *testing.T) {
+	setup(t, "[App][org.example.old]\nIcons=theme\n")
+	data := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", data)
+	t.Setenv("XDG_DATA_DIRS", t.TempDir())
+	apps := filepath.Join(data, "applications")
+	os.MkdirAll(apps, 0o755)
+	write := func(name, text string) {
+		if err := os.WriteFile(filepath.Join(apps, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("fatturas-actor.desktop", "[Desktop Entry]\nType=Application\nName=Fattura's Actor\nExec=/opt/chiyuki/fatturas\n")
+	write("org.example.old.desktop", "[Desktop Entry]\nType=Application\nName=Vecchia\nExec=/opt/chiyuki/old\n")
+	write("browser.desktop", "[Desktop Entry]\nType=Application\nName=Browser\nExec=env A=1 /usr/bin/browser %U\n[Desktop Action new]\nName=Nuova finestra\n")
+	write("hidden.desktop", "[Desktop Entry]\nType=Application\nName=Nascosta\nNoDisplay=true\nExec=/opt/chiyuki/hidden\n")
+	s := newCfg()
+	s.readBuild = func(path string) bool { return strings.HasPrefix(path, "/opt/chiyuki/") }
+	s.show("")
+	tt := ui.NewTester(s.app.View, 1100, 800)
+	tt.Frame()
+	texts := strings.Join(tt.Texts(), "|")
+	if !strings.Contains(texts, "Fattura's Actor") || !strings.Contains(texts, "fatturas-actor") {
+		t.Errorf("the menu's Chiyuki app is not found: %s", texts)
+	}
+	for _, not := range []string{"Vecchia", "Nascosta", "Browser"} {
+		if strings.Contains(texts, not) {
+			t.Errorf("%q listed: added already, hidden, or not Chiyuki: %s", not, texts)
+		}
+	}
+	// The search finds the other apps of the menu.
+	if err := tt.Click("Cerca un'app del menu"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("bro")
+	tt.Frame()
+	if !tt.HasText("Browser") {
+		t.Errorf("the search did not find Browser: %v", tt.Texts())
+	}
+	// A click on its Aggiungi adds the found app, and shows its group.
+	if err := tt.Click("Aggiungi"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if s.group != appGroup("fatturas-actor") {
+		t.Errorf("after Aggiungi the page is %q, want fatturas-actor's", s.group)
 	}
 }

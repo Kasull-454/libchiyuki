@@ -123,3 +123,39 @@ func (f *Form) Section(title string) {
 		Heading(c, pc, title, 3)
 	})
 }
+
+// Setting is a row of a settings' page: the label beside the control, and
+// under the control the detail, a line or two in the muted text that says
+// what the choice does.
+func (f *Form) Setting(label, detail string, control func()) {
+	c, pc := f.c, f.pc
+	u := pc.App.units()
+	f.Row(label, func() {
+		ui.Column(c.Key("kirigo-setting-" + label)).Gap(u.SmallSpacing).AlignItems(ui.Start).Shrink(1).MinWidth(0).Children(func() {
+			ui.Row(c).Gap(u.LargeSpacing).AlignItems(ui.Center).Children(control)
+			if detail != "" {
+				ui.Text(c, detail).FontSize(12).TextColor(pc.Palette.Text.Alpha(0.65)).LineHeight(1.35)
+			}
+		})
+	})
+}
+
+// Segmented chooses one of a few values (up to four or five; more go in a
+// ui.Select): value is one of ids, shown as labels, and set is told the
+// one the user chooses.
+func Segmented(c *ui.Context, key string, value string, ids, labels []string, set func(id string)) ui.Element {
+	i := 0
+	for k, id := range ids {
+		if id == value {
+			i = k
+		}
+	}
+	e := ui.Segmented(c.Key("kirigo-segmented-"+key), &i, labels...)
+	// The choice lands after this frame's build, in i: take it then.
+	e.OnChange(func() {
+		if i >= 0 && i < len(ids) && set != nil {
+			set(ids[i])
+		}
+	})
+	return e
+}

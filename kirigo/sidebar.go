@@ -1,6 +1,9 @@
 package kirigo
 
 import (
+	"strconv"
+	"strings"
+
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Kasull-454/libchiyuki/controls"
@@ -56,8 +59,11 @@ type Sidebar struct {
 	// ToggleNone for the app's own (Toggle).
 	ToggleAt ToggleAt
 	// OnToggle is called once the sidebar collapsed or expanded, by its
-	// button or Toggle: where the app keeps the choice for its next start.
-	OnToggle func(collapsed bool)
+	// button or Toggle. kiriGO keeps the choice itself, in chiyukiappsrc
+	// ([App][id] SidebarCollapsed), unless NoRemember: then OnToggle is
+	// where the app keeps it.
+	OnToggle   func(collapsed bool)
+	NoRemember bool
 	// CollapseLabel and ExpandLabel are the collapse button's tooltips, in
 	// the app's language: "" is Italian. ToggleIcon is its icon where the
 	// icon theme has no sidebar-collapse and sidebar-expand.
@@ -286,4 +292,27 @@ func (a *App) sidebarBottom(c *ui.Context, p Palette, st Style, u Units, collaps
 			a.drawerEntry(c, c.Key("kirigo-bottom-"+key), p, st, u, act, collapsed)
 		}
 	})
+}
+
+// keepCollapsed keeps the sidebar's collapse in chiyukiappsrc ([App][id]
+// SidebarCollapsed), as the user leaves it: read at the first frame, written
+// when it changes in a window (not in tests, which have none). NoRemember
+// leaves it to the app (OnToggle).
+func (a *App) keepCollapsed() {
+	s := &a.Sidebar
+	if !s.Collapsible || s.NoRemember {
+		return
+	}
+	if !a.collapsedRead {
+		a.collapsedRead = true
+		if v := strings.ToLower(a.pref(prefCollapsed)); v != "" {
+			s.Collapsed = v == "true"
+		}
+		a.collapsedKept = s.Collapsed
+		return
+	}
+	if s.Collapsed != a.collapsedKept && a.Window != nil {
+		a.collapsedKept = s.Collapsed
+		a.setPref(prefCollapsed, strconv.FormatBool(s.Collapsed))
+	}
 }
