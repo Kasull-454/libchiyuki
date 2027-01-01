@@ -44,8 +44,9 @@ Regola di fondo: **più in basso, meno dipendenze**.
 - `internal/gtk` e `internal/wl` sono la parte "sporca": chiamate dirette a libgtk, libgdk e
   libwayland-client. `internal` vuol dire che le app non possono importarli.
 
-Gli strumenti in `cmd/` (Chiyuki MakeUp, Impostazioni Chiyuki) sono app kiriGO come le altre, dentro
-lo stesso modulo; `examples/` ha le prove (`go run ./examples/kirigo`).
+Lo strumento in `cmd/` (Impostazioni Chiyuki) è un'app kiriGO come le altre, dentro lo stesso
+modulo; Chiyuki MakeUp, l'editor di `chiyukiappsrc`, ha il suo repository
+([Kasull-454/chiyuki-makeup](https://github.com/Kasull-454/chiyuki-makeup)); `examples/` ha le prove (`go run ./examples/kirigo`).
 
 ## Il percorso di un'impostazione
 

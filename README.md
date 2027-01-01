@@ -375,37 +375,12 @@ Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove voglio
 go run ./examples/kirigo    # demo: gemme, impostazioni, informazioni, con un menu File/Visualizza/Aiuto
 ```
 
-## Chiyuki MakeUp (`cmd/chiyuki-makeup`, era kiriGO-cfg)
+## Chiyuki MakeUp
 
-L'editor delle preferenze comuni delle app libchiyuki (`chiyukiappsrc`): mostra nel cassetto «Tutte le
-app» (`[General]`), un'app per ogni gruppo e «Aggiungi app…», che trova da solo le app Chiyuki del
-menu (i programmi Go costruiti con libchiyuki, dalle informazioni di build che Go scrive
-nell'eseguibile), cerca fra le altre app del menu per nome, o prende un identificativo scritto a
-mano; l'identificativo è il nome del `.desktop`, che nelle app Chiyuki è il loro `AppID`. Ogni pagina ha le scelte divise per
-sezione (Aspetto, Icone, Pulsanti della finestra, Menu): la prima voce di ognuna è quello che si
-eredita e da dove («Eredita: Darkly (da Tutte le app)», «Come in KDE»). Per i pulsanti si scelgono
-«Personalizzati» e si scrivono le lettere di KWin, controllate. «Anteprima» mostra una scheda nello
-stile scelto e una barra del titolo con i pulsanti; «Il file» mostra le scelte come stanno nel file.
-
-**Le scelte si salvano subito** (Stile, Trasparenza, Grandezza dei pulsanti, Icone, Colori delle
-icone, Menu globale; nessuna chiave per «Eredita»), con `kde.WritePref`: le app aperte le seguono al
-loro frame dopo, e nella loro sezione Aspetto la prima scelta diventa «Chiyuki MakeUp», con la nota
-«Gestito da Chiyuki MakeUp, per tutte le app Chiyuki: …». Sotto la Trasparenza la voce dice quella in
-uso in Chiyuki MakeUp e da dove viene, e «vale dal prossimo avvio» dove una finestra nata opaca deve
-tornare traslucida. Le lettere dei pulsanti della finestra, per ora, restano in memoria: lì un valore
-vuoto («nessuno») non è una chiave tolta. Gli stili disponibili vengono da
-`kirigo.Styles`; Chiyuki compare come «in arrivo» finché kiriGO non lo ha. Il suo AppID, e quindi il
-suo gruppo in `chiyukiappsrc`, è `chiyuki-makeup`.
-
-```sh
-go run ./cmd/chiyuki-makeup
-cmd/chiyuki-makeup/install.sh             # programma, menu e icona in ~/.local
-cmd/chiyuki-makeup/install.sh --uninstall
-```
-
-L'icona (i cursori di Impostazioni di sistema, stilizzati, con un luccichio) viene da Chiyuki Look &
-Feel, `icons/chiyuki-makeup`; `install.sh` la mette nel tema hicolor come PNG, perché Qt SVG non
-disegna la maschera e il filtro dell'SVG.
+L'editor delle preferenze comuni delle app libchiyuki (`chiyukiappsrc`, per tutte le app o per una)
+ha il suo repository: [Kasull-454/chiyuki-makeup](https://github.com/Kasull-454/chiyuki-makeup). Fino
+alla v0.5.10 stava qui, in `cmd/chiyuki-makeup`. Quello che sceglie per tutte le app (`[General]`)
+compare nella sezione Aspetto di ogni app kiriGO come «Chiyuki MakeUp».
 
 ## Impostazioni Chiyuki (`cmd/chiyuki-settings`, in costruzione)
 
@@ -457,7 +432,7 @@ altro, e anche l'utente, per tutte le app Chiyuki o per una sola. In ordine, vin
 2. quello scelto dall'utente per l'app in `~/.config/chiyukiappsrc`, `[App][id]` `ColorScheme=`
    (`id` è `kirigo.App.AppID`, o `Bar.AppID`; `kde.SetAppID` lo dice prima della prima finestra);
 3. quello scelto dall'utente per tutte le app Chiyuki, `[General]` `ColorScheme=`: è ciò che scrive
-   un'app di impostazioni comune, come Chiyuki MakeUp (`cmd/chiyuki-makeup`);
+   un'app di impostazioni comune, come [Chiyuki MakeUp](https://github.com/Kasull-454/chiyuki-makeup);
 4. quello di Plasma (Breeze fuori da Plasma).
 
 ```ini
@@ -533,7 +508,7 @@ avanti, un'opacità a piacere.
 ## Usarla in un'app
 
 ```sh
-go get github.com/Kasull-454/libchiyuki@v0.5.10
+go get github.com/Kasull-454/libchiyuki@v0.5.11
 ```
 
 `go mod vendor` la scarica come ogni altro modulo, quindi gli archivi delle dipendenze per COPR la
@@ -556,6 +531,11 @@ mano. Il menu globale ha bisogno del modulo appmenu di kded (`plasma-workspace`)
 del menu apre quello di MyGO.
 
 ## Note di versione
+
+### v0.5.11
+
+- Chiyuki MakeUp esce da `cmd/chiyuki-makeup` e va nel suo repository,
+  [Kasull-454/chiyuki-makeup](https://github.com/Kasull-454/chiyuki-makeup).
 
 ### v0.5.10
 

@@ -85,7 +85,7 @@ Esempio: `Transparency=`. Tutto in `kde/`.
    `Settings`, il calcolo in `Read` (o in una funzione `applyX` chiamata da lì), il campo in `Equal`.
 3. **Il test** in `kde/appscheme_test.go` o in un file nuovo: un `chiyukiappsrc` di prova in una
    cartella temporanea, con `t.Setenv("XDG_CONFIG_HOME", dir)` e `kde.Refresh()`.
-4. **Chiyuki MakeUp** (`cmd/chiyuki-makeup/model.go`) deve conoscerla, se l'utente deve poterla
+4. **Chiyuki MakeUp** (il suo repository, `model.go`) deve conoscerla, se l'utente deve poterla
    scegliere da lì.
 5. **README**: l'esempio del file in "Preferenze comuni" e la nota di versione.
 

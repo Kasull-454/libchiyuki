@@ -50,7 +50,6 @@ modifica di aspetto senza aprire un'app.
 ```sh
 go run ./examples/kirigo   # kiriGO: gemme, impostazioni, informazioni, con un menu
 go run ./examples/glass    # una finestra di vetro
-go run ./cmd/chiyuki-makeup
 go run ./cmd/chiyuki-settings
 ```
 

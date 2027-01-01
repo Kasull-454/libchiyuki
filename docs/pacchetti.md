@@ -166,11 +166,11 @@ protocollo, con la sua definizione XML davanti (per esempio su [wayland.app](htt
 
 ## `cmd/`: gli strumenti
 
-- **`cmd/chiyuki-makeup`** (Chiyuki MakeUp): l'editor di chiyukiappsrc. `model.go` ha le chiavi e i
-  valori possibili, `pages.go` le pagine, `main.go` la finestra. La Trasparenza si salva subito con
-  `kde.WritePref`; le altre scelte, per ora, restano in memoria. `install.sh` installa in `~/.local`.
+- **Chiyuki MakeUp**, l'editor di chiyukiappsrc, non è più qui: ha il suo repository,
+  [Kasull-454/chiyuki-makeup](https://github.com/Kasull-454/chiyuki-makeup) (in locale
+  `~/Progetti/Moissanite/Chiyuki-MakeUp`).
 - **`cmd/chiyuki-settings`** (Impostazioni Chiyuki): raccoglie in un posto solo le scelte Chiyuki e
   apre i moduli di KDE (stile Qt, decorazione di KWin) con `kcmshell6` (`modules.go`). Ha i cataloghi
   di traduzione in `locales/`.
 
-Tutti e due hanno un `.desktop`, le icone e `install.sh`.
+Ha un `.desktop`, le icone e `install.sh`.
