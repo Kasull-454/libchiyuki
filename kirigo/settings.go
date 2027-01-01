@@ -13,6 +13,10 @@ type Settings struct {
 	// Label and Icon are the sidebar's entry: "" is "Impostazioni & info"
 	// ("Settings & info" in English) and "configure".
 	Label, Icon string
+	// NoSidebarEntry leaves that entry out: the settings open from the
+	// app's menu alone (OpenSettings), for an app whose sidebar only
+	// navigates its views.
+	NoSidebarEntry bool
 	// Sections are the app's sections, in their order: "Generale" first,
 	// then "Aspetto", then the app's own, as the Chiyuki apps have them.
 	Sections []SettingsSection

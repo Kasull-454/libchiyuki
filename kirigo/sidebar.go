@@ -271,7 +271,7 @@ func (a *App) headerCenter(c *ui.Context, u Units, w float32) {
 // then the settings' (App.Settings).
 func (a *App) sidebarBottom(c *ui.Context, p Palette, st Style, u Units, collapsed bool) {
 	acts := a.Sidebar.Bottom
-	if a.Settings != nil {
+	if a.Settings != nil && !a.Settings.NoSidebarEntry {
 		acts = append(acts[:len(acts):len(acts)], a.settingsEntry())
 	}
 	if len(acts) == 0 {

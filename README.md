@@ -287,7 +287,8 @@ Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove voglio
   principale. Per il menu dell'app: `OpenSettings("")` («Impostazioni…», Ctrl+,) e
   `OpenSettings(kirigo.AboutKey)` («Informazioni su Nome»); poi `CloseSettings`, `SettingsOpen`,
   `OnClose`. `Sidebar.Bottom` sono altre voci in fondo alla barra laterale, sopra quella delle
-  impostazioni.
+  impostazioni. Con `NoSidebarEntry` la voce non c'è, e le impostazioni si aprono solo dal menu
+  dell'app: per una barra laterale che serve solo a navigare.
 - `App.Tabs` (`*TabBar`): la barra delle schede sotto l'intestazione della vista principale, la prima
   pagina della fila, larga quanto lei; le pagine accanto non ce l'hanno. Intestazione e schede sono
   una barra sola (stesso colore e opacità, la riga di separazione sotto le schede), la scheda scelta
@@ -335,7 +336,12 @@ Uno strato simil-Kirigami sopra `ui` di MyGO, con i nomi di Kirigami dove voglio
   all'inizio dell'intestazione della prima pagina, in alto a sinistra accanto alla barra laterale,
   anche se la disposizione di KWin ha la `N` (che `Bar.NoAppMenuButton` toglie dai pulsanti della
   finestra); con `Sidebar.ToggleAt: ToggleHeader` in alto a sinistra della barra laterale resta il
-  pulsante che la riduce.
+  pulsante che la riduce. Con `App.MenuAlwaysAtStart` il pulsante del menu è **sempre** il primo
+  dell'intestazione della vista principale (la prima pagina mostrata): a finestra larga o stretta,
+  con la barra laterale aperta, ridotta o chiusa, prima della freccia indietro; mai fra i pulsanti
+  della finestra (`N`) né nella barra laterale. A finestra stretta il pulsante del cassetto viene
+  dopo, con l'icona `sidebar-expand` e il testo «Mostra la barra laterale», per non avere due
+  pulsanti con le stesse tre righe.
 - Componenti: `Card`, `Heading`, `InlineMessage`, `PlaceholderMessage`, `FormLayout` (etichette a
   destra accanto ai campi da larga, sopra da stretta), `Units`.
 
@@ -495,7 +501,7 @@ avanti, un'opacità a piacere.
 ## Usarla in un'app
 
 ```sh
-go get github.com/Kasull-454/libchiyuki@v0.5.8
+go get github.com/Kasull-454/libchiyuki@v0.5.9
 ```
 
 `go mod vendor` la scarica come ogni altro modulo, quindi gli archivi delle dipendenze per COPR la
@@ -518,6 +524,12 @@ mano. Il menu globale ha bisogno del modulo appmenu di kded (`plasma-workspace`)
 del menu apre quello di MyGO.
 
 ## Note di versione
+
+### v0.5.9
+
+- kiriGO: `App.MenuAlwaysAtStart`, il menu dell'app sempre primo nell'intestazione della vista
+  principale, anche a finestra stretta; `Settings.NoSidebarEntry`, le impostazioni senza la voce
+  nella barra laterale. Chiesti da KurokamiFin.
 
 ### v0.5.8
 

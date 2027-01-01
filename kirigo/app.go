@@ -221,6 +221,13 @@ type App struct {
 	// sidebar's top left has the collapse button. Where the window is
 	// narrow it stays where it is without.
 	MenuAtStart bool
+	// MenuAlwaysAtStart keeps the app's menu button first in the header of
+	// the main view, the first page shown: wide or narrow, with the sidebar
+	// expanded, collapsed or closed. It is never among the window's buttons
+	// ("N") and never in the sidebar. Where the window is narrow the
+	// drawer's button comes after it, with its own icon (sidebar-expand),
+	// so the two are not the same three lines.
+	MenuAlwaysAtStart bool
 	// Window is the window, once NewWindow made it (or the app set it).
 	Window *mygo.Window
 	// Style is how the app draws its widgets; nil is the user's choice
@@ -397,10 +404,10 @@ func (a *App) View(c *ui.Context) {
 	if wide && a.sidebarCollapsed(false) {
 		drawerW = a.collapsedWidth(u)
 	}
-	hasDrawer := len(a.Drawer) > 0 || len(a.Sidebar.Bottom) > 0 || a.Settings != nil
+	hasDrawer := len(a.Drawer) > 0 || len(a.Sidebar.Bottom) > 0 || a.Settings != nil && !a.Settings.NoSidebarEntry
 	// Where the window is wide, the app's menu leaves the window's buttons
 	// for the start of the pages: the sidebar's top left keeps its own.
-	a.bar.NoAppMenuButton = a.MenuAtStart && wide
+	a.bar.NoAppMenuButton = a.menuAtStart(wide)
 	if wide {
 		a.drawerOpen = false
 	}
@@ -512,17 +519,24 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 		}
 		tabs := a.Tabs != nil && len(a.Tabs.Tabs) > 0 && i == 0
 		a.header(c, p, st, u, headerBg, left, right, !tabs, func() {
+			atStart := a.menuAtStart(wide)
+			if a.MenuAlwaysAtStart && i == a.firstShown {
+				a.appMenuButton(c, p, st, u) // first, before the back and drawer buttons
+			}
 			if back {
 				if a.iconButton(c, p, st, u, "go-previous", "Indietro").Clicked() {
 					a.Pages.PopTo(i - 1)
 				}
 			} else if menu {
-				if a.iconButton(c, p, st, u, "application-menu", "Menu").Clicked() {
+				icon, label := "application-menu", "Menu"
+				if a.MenuAlwaysAtStart {
+					icon, label = "sidebar-expand", drawerLabel()
+				}
+				if a.iconButton(c, p, st, u, icon, label).Clicked() {
 					a.drawerOpen = !a.drawerOpen
 				}
 			}
-			atStart := a.MenuAtStart && wide
-			if atStart && i == a.firstShown {
+			if atStart && !a.MenuAlwaysAtStart && i == a.firstShown {
 				a.appMenuButton(c, p, st, u)
 			}
 			a.actions(c, p, st, u, pg, pg.Leading, "lead")
@@ -567,6 +581,20 @@ func (a *App) column(c *ui.Context, p Palette, st Style, u Units, pg *Page, i in
 			}
 		})
 	})
+}
+
+// menuAtStart reports whether the app's menu button goes at the start of
+// the first page's header: always with MenuAlwaysAtStart, where the
+// window is wide with MenuAtStart.
+func (a *App) menuAtStart(wide bool) bool { return a.MenuAlwaysAtStart || a.MenuAtStart && wide }
+
+// drawerLabel is the narrow window's drawer button's text, where the app's
+// menu has the three lines (MenuAlwaysAtStart).
+func drawerLabel() string {
+	if english() {
+		return "Show sidebar"
+	}
+	return "Mostra la barra laterale"
 }
 
 // appMenuButton is the app's menu button in a page's header, where the

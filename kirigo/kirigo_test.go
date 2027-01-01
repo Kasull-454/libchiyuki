@@ -843,3 +843,59 @@ func TestSettingsWindow(t *testing.T) {
 		t.Errorf("OpenSettings(\"\") shows %q, want the last one", k.Pages.Top().Title)
 	}
 }
+
+func TestMenuAlwaysAtStart(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	a := testApp()
+	a.Pages.PopTo(0) // the main view alone
+	a.Menu = mygo.NewMenu([]*mygo.MenuItem{{Label: "File"}})
+	a.Sidebar = Sidebar{Collapsible: true}
+	a.MenuAlwaysAtStart = true
+	at := func(tt *ui.Tester, label string) (ui.Rect, bool) {
+		tt.Frame()
+		tt.Advance(time.Second)
+		return tt.Find(label)
+	}
+	drawerW := float32(14 * 18)
+	wide := ui.NewTester(a.View, 1100, 600)
+	if r, ok := at(wide, "Menu dell'applicazione"); !ok || r.X < drawerW || r.X > drawerW+40 {
+		t.Errorf("wide: menu at %+v, want it first in the main view, past the sidebar's %v", r, drawerW)
+	}
+	a.Sidebar.Collapsed = true
+	if r, ok := at(wide, "Menu dell'applicazione"); !ok || r.X > 3*18+40 {
+		t.Errorf("collapsed: menu at %+v, want it first in the main view", r)
+	}
+	a.Sidebar.Collapsed = false
+	narrow := ui.NewTester(a.View, 500, 600)
+	menu, ok := at(narrow, "Menu dell'applicazione")
+	drawer, ok2 := narrow.Find("Mostra la barra laterale")
+	if !ok || !ok2 || menu.X >= drawer.X {
+		t.Errorf("narrow: menu at %+v (%v), drawer button at %+v (%v), want the menu first", menu, ok, drawer, ok2)
+	}
+	if _, ok := narrow.Find("Menu"); ok {
+		t.Error("narrow: a drawer button named Menu, the same three lines as the app's menu")
+	}
+	// A detail shown alone: the menu before the back button.
+	a.Pages.Push(&Page{Title: "Dettaglio"})
+	menu, ok = at(narrow, "Menu dell'applicazione")
+	back, ok2 := narrow.Find("Indietro")
+	if !ok || !ok2 || menu.X >= back.X {
+		t.Errorf("detail: menu at %+v, back at %+v, want the menu first", menu, back)
+	}
+}
+
+func TestSettingsNoSidebarEntry(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "GNOME")
+	a := testApp()
+	a.Settings = testSettings()
+	tt := ui.NewTester(a.View, 1100, 600)
+	tt.Frame()
+	if !tt.HasText("Impostazioni & info") {
+		t.Fatal("no settings' entry by default")
+	}
+	a.Settings.NoSidebarEntry = true
+	tt.Frame()
+	if _, ok := tt.Find("Impostazioni & info"); ok {
+		t.Error("NoSidebarEntry left the settings' entry in the sidebar")
+	}
+}
